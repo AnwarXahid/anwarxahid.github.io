@@ -1,0 +1,18 @@
+---
+import EngineeringApp from '../../features/engineering/EngineeringApp';
+import library from '../../../engineering-field-guide/content/library.json';
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f4f2ec" />
+    <title>Engineering Field Guide — Anwar Zahid</title>
+    <meta name="description" content="A practical, searchable engineering field guide covering system design, algorithms, databases, coding and interview preparation." />
+    <link rel="canonical" href="https://anwarxahid.github.io/engineering/" />
+    <link rel="icon" href="/images/favicon.svg" type="image/svg+xml" />
+    <script is:inline>try{const t=localStorage.getItem('engineering-theme');if(t)document.documentElement.dataset.engineeringTheme=t}catch{}</script>
+  </head>
+  <body><EngineeringApp client:load data={library} /><noscript><p>Enable JavaScript to explore the interactive field guide. <a href="/">Return to the portfolio</a>.</p></noscript></body>
+</html>

@@ -12,6 +12,7 @@ ui:
   nav.projects: "Проекты"
   nav.lab: "Unsupervised Lab"
   nav.labShort: "Лаборатория"
+  nav.engineering: "Инженерия"
   nav.contact: "Контакты"
   nav.publications: "Публикации"
   nav.experience: "Опыт"

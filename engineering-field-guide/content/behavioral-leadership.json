@@ -1,0 +1,70 @@
+[
+  {
+    "id": "ownership",
+    "section": "Behavioral & leadership",
+    "title": "Ownership and accountability",
+    "level": "Core",
+    "why": "Demonstrate senior-level responsibility.",
+    "idea": "Use STAR: situation, task, action, result; clarify your own contribution and lessons.",
+    "example": "A migration failed: explain how you mitigated, communicated, corrected and prevented repeat.",
+    "trap": "Do not invent metrics or claim team work as individual work.",
+    "question": "Tell me about a failure you owned.",
+    "answer": "Give a real event, decision, measurable result if available and learning.",
+    "links": []
+  },
+  {
+    "id": "ambiguity",
+    "section": "Behavioral & leadership",
+    "title": "Ambiguous requirements",
+    "level": "Core",
+    "why": "Show decision-making under incomplete information.",
+    "idea": "Clarify user impact, constraints, reversible decisions and success metrics; validate incrementally.",
+    "example": "Product wants faster checkout; measure bottleneck before redesign.",
+    "trap": "Do not describe endless planning or overpromise.",
+    "question": "Tell me about a time requirements were unclear.",
+    "answer": "Explain how you resolved uncertainty and delivered value.",
+    "links": []
+  },
+  {
+    "id": "conflict",
+    "section": "Behavioral & leadership",
+    "title": "Technical disagreement",
+    "level": "Core",
+    "why": "Show constructive influence.",
+    "idea": "Compare alternatives with evidence; identify decision owner; disagree respectfully and commit after decision.",
+    "example": "Team debates relational DB vs distributed store; benchmark workload and operational cost.",
+    "trap": "Avoid portraying colleagues as incompetent.",
+    "question": "Tell me about a disagreement.",
+    "answer": "Give trade-offs, how consensus/decision happened, and outcome.",
+    "links": []
+  },
+  {
+    "id": "incident",
+    "section": "Behavioral & leadership",
+    "title": "Production incident leadership",
+    "level": "Core",
+    "why": "Show prioritization and communication.",
+    "idea": "Mitigate customer impact, assign roles, communicate status, investigate, follow up with prevention.",
+    "example": "Rollback a bad release, inspect traces, publish blameless postmortem.",
+    "trap": "Do not claim root cause before evidence.",
+    "question": "Tell me about a critical outage.",
+    "answer": "Describe timeline at a useful level, decisions, evidence and lasting fixes.",
+    "links": [
+      "observability",
+      "debug"
+    ]
+  },
+  {
+    "id": "mentoring",
+    "section": "Behavioral & leadership",
+    "title": "Mentoring and raising standards",
+    "level": "Core",
+    "why": "Show impact beyond your own commits.",
+    "idea": "Give feedback, document conventions, pair on difficult work, improve team systems.",
+    "example": "Review repeated defects and create a test harness or guideline.",
+    "trap": "Avoid vague claims about helping others.",
+    "question": "How did you develop another engineer?",
+    "answer": "Explain actual intervention, growth evidence and what you learned.",
+    "links": []
+  }
+]

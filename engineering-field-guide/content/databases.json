@@ -1,0 +1,235 @@
+[
+  {
+    "id": "btree",
+    "section": "Databases",
+    "title": "B-tree and B+ tree",
+    "level": "Core",
+    "why": "Understand why disk indexes use wide trees.",
+    "idea": "B-tree stores keys and possibly records in internal nodes; B+ tree stores records/references in leaves and uses separators above.",
+    "example": "With fan-out 100, three branching steps reach up to 1M leaves; linked leaves support range scans.",
+    "trap": "Page splits, fill factor, cache and physical layout affect cost.",
+    "question": "Why not binary search tree?",
+    "answer": "Wide nodes reduce page I/O; B+ leaves support ordered scans.",
+    "links": [
+      "index",
+      "lsm"
+    ],
+    "diagram": "           [30 | 60]  index\n            /  |  \\\n      [10,20] [30,45] [60,75]  leaves\n          →        →         linked leaves\nLookup 45: root → middle leaf → match."
+  },
+  {
+    "id": "lsm",
+    "section": "Databases",
+    "title": "LSM trees",
+    "level": "Core",
+    "why": "Understand write-heavy storage engines.",
+    "idea": "WAL, sorted memtable, immutable SSTables, compaction; reads reconcile versions.",
+    "example": "Write A=1 then A=2; newest visible version wins, old version removed when safe.",
+    "trap": "Compaction costs I/O and can stall writes; tombstones must be retained safely.",
+    "question": "When choose LSM over B+ tree?",
+    "answer": "Measure write/read mix, range scans, compaction budget and latency targets.",
+    "links": [
+      "btree",
+      "bloom",
+      "amplification"
+    ],
+    "diagram": "Write ──┬──→ WAL (disk, recovery)\n        └──→ MemTable (RAM, sorted)\n                 ↓ flush\n       SSTable A     SSTable B\n               \\      /\n                compaction\n                    ↓\n          Merged sorted SSTable"
+  },
+  {
+    "id": "amplification",
+    "section": "Databases",
+    "title": "Read, write and space amplification",
+    "level": "Core",
+    "why": "Explain storage engine performance.",
+    "idea": "Write amp = physical bytes/logical bytes at defined layer; read amp = work per logical read; space amp = physical/live logical storage.",
+    "example": "Compaction rewrites data several times; Bloom filters reduce unnecessary file reads.",
+    "trap": "SSD controller amplification differs from DB amplification.",
+    "question": "How tune an LSM engine?",
+    "answer": "Measure compaction backlog, file overlap, cache hit rate and write stalls.",
+    "links": [
+      "lsm"
+    ]
+  },
+  {
+    "id": "bloom",
+    "section": "Databases",
+    "title": "Bloom filters",
+    "level": "Core",
+    "why": "Avoid expensive negative lookups.",
+    "idea": "m bits, k hashes, n keys; approximate false positive rate (1−e^(−kn/m))^k; no false negatives for ordinary insert-only use.",
+    "example": "Skip SSTable if a queried bit is zero.",
+    "trap": "Ordinary Bloom filter cannot delete safely; false positives possible.",
+    "question": "What happens when it fills?",
+    "answer": "False-positive probability rises; resize/rebuild or scale filter.",
+    "links": [
+      "lsm"
+    ]
+  },
+  {
+    "id": "index",
+    "section": "Databases",
+    "title": "Composite and covering indexes",
+    "level": "Core",
+    "why": "Tune queries by access pattern.",
+    "idea": "Index (customer_id, created_at) supports equality on customer plus date range; covering indexes may avoid table fetches.",
+    "example": "Fetch newest 20 orders for a customer by indexed date order.",
+    "trap": "Index may not help date-only queries; optimizer may choose scan.",
+    "question": "Why not index everything?",
+    "answer": "Write amplification, space, maintenance and optimizer overhead.",
+    "links": [
+      "btree",
+      "query-plan"
+    ]
+  },
+  {
+    "id": "query-plan",
+    "section": "Databases",
+    "title": "Query plans and selectivity",
+    "level": "Core",
+    "why": "Debug slow SQL systematically.",
+    "idea": "Use EXPLAIN and actual execution metrics where safe; inspect scans, join choices, estimates, sorts, spills.",
+    "example": "A rare status uses index; common status may scan cheaper.",
+    "trap": "EXPLAIN ANALYZE executes query; beware mutations.",
+    "question": "Why wrong join strategy?",
+    "answer": "Stale statistics, skew, correlated columns or bad estimates.",
+    "links": [
+      "index"
+    ]
+  },
+  {
+    "id": "mvcc",
+    "section": "Databases",
+    "title": "MVCC and snapshots",
+    "level": "Core",
+    "why": "Understand concurrent reads and writes.",
+    "idea": "Multiple versions give readers a visibility snapshot; cleanup waits until safe.",
+    "example": "An old transaction sees $100 while newer one sees $300.",
+    "trap": "Snapshot timing depends on isolation level; long transactions retain versions.",
+    "question": "Do readers never block writers?",
+    "answer": "Not universally; locks, DDL and implementation details still matter.",
+    "links": [
+      "isolation"
+    ],
+    "diagram": "Time →     t1        t2        t3\nValue:     $100      $200      $300\n           ↑                    ↑\n      old snapshot         new snapshot"
+  },
+  {
+    "id": "isolation",
+    "section": "Databases",
+    "title": "Isolation levels and anomalies",
+    "level": "Core",
+    "why": "Protect business invariants.",
+    "idea": "Read committed blocks dirty reads; repeatable read behavior varies; serializable ensures equivalent serial outcome for committed transactions.",
+    "example": "Two doctors each go off duty under snapshot isolation, violating minimum-one rule.",
+    "trap": "Snapshot isolation is not necessarily serializable; retries required.",
+    "question": "How prevent write skew?",
+    "answer": "Serializable with retries, or explicit invariant locking/atomic representation.",
+    "links": [
+      "mvcc",
+      "locking"
+    ]
+  },
+  {
+    "id": "locking",
+    "section": "Databases",
+    "title": "Optimistic and pessimistic concurrency",
+    "level": "Core",
+    "why": "Choose conflict strategy by contention.",
+    "idea": "Optimistic version check rejects stale writes; pessimistic locking reserves row before update.",
+    "example": "UPDATE with WHERE version=old_version, check row count.",
+    "trap": "Locks across slow external calls cause contention.",
+    "question": "When optimistic?",
+    "answer": "Low contention and cheap retry; high contention may need serialization.",
+    "links": [
+      "isolation"
+    ]
+  },
+  {
+    "id": "wal",
+    "section": "Databases",
+    "title": "WAL and crash recovery",
+    "level": "Core",
+    "why": "Understand durable commit.",
+    "idea": "Persist sufficient recovery log before corresponding data pages; commit durability depends on flush and configuration.",
+    "example": "Crash before page write; redo committed logged change after restart.",
+    "trap": "WAL is not a full backup; async commits can lose acknowledged writes.",
+    "question": "Why checkpoints?",
+    "answer": "Bound recovery work, flush dirty pages, allow log recycling when safe.",
+    "links": []
+  },
+  {
+    "id": "transactions",
+    "section": "Databases",
+    "title": "ACID and invariants",
+    "level": "Core",
+    "why": "Separate guarantees from business correctness.",
+    "idea": "Atomicity all-or-nothing; consistency preserves declared invariants; isolation constrains interleaving; durability survives defined failures.",
+    "example": "Transfer debits and credits in same local transaction.",
+    "trap": "ACID does not invent missing constraints or ensure external side effects.",
+    "question": "How prevent negative balance?",
+    "answer": "Conditional update or lock with validated balance and transaction.",
+    "links": [
+      "isolation",
+      "wal"
+    ]
+  },
+  {
+    "id": "joins",
+    "section": "Databases",
+    "title": "Join algorithms",
+    "level": "Core",
+    "why": "Understand why joins use memory or indexes.",
+    "idea": "Nested loop probes inner rows; hash join builds hash on one side; merge join exploits sorted inputs.",
+    "example": "Small customer subset and indexed orders favors indexed nested loops.",
+    "trap": "Hash joins may spill; nulls and outer joins affect semantics.",
+    "question": "Why hash join cannot solve arbitrary range predicate alone?",
+    "answer": "Hash matching is based on equality; range needs other strategies.",
+    "links": [
+      "query-plan"
+    ]
+  },
+  {
+    "id": "pagination",
+    "section": "Databases",
+    "title": "Cursor pagination",
+    "level": "Core",
+    "why": "Scale ordered page retrieval.",
+    "idea": "Use stable composite cursor (created_at,id), ordered index and strict next-page predicate.",
+    "example": "Page next orders older than (timestamp,id).",
+    "trap": "Mutable sort keys and concurrent writes may cause gaps; define snapshot needs.",
+    "question": "Why not OFFSET 1M?",
+    "answer": "Often scans/discards many rows; keyset seeks to boundary.",
+    "links": [
+      "index"
+    ]
+  },
+  {
+    "id": "normalization",
+    "section": "Databases",
+    "title": "Normalization and denormalization",
+    "level": "Core",
+    "why": "Avoid update anomalies while supporting reads.",
+    "idea": "Separate facts using keys/dependencies; materialize derived views when justified.",
+    "example": "Store customer address separately from order shipping snapshot.",
+    "trap": "Historical order address must not change with customer profile.",
+    "question": "When denormalize?",
+    "answer": "Known costly access path, explicit freshness/rebuild mechanism.",
+    "links": [
+      "cdc"
+    ]
+  },
+  {
+    "id": "backup",
+    "section": "Databases",
+    "title": "Backups and point-in-time recovery",
+    "level": "Core",
+    "why": "Protect against deletion and corruption.",
+    "idea": "Base backup plus retained log supports point-in-time restore; test integrity and restore speed.",
+    "example": "Accidental delete replicated everywhere; restore prior timestamp.",
+    "trap": "Replica is not independent backup.",
+    "question": "How verify backup?",
+    "answer": "Regular isolated restore, integrity check, measure recovery time.",
+    "links": [
+      "wal",
+      "geo"
+    ]
+  }
+]

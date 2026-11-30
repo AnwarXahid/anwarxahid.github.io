@@ -1,0 +1,196 @@
+[
+  {
+    "id": "locality",
+    "section": "Coding & engineering",
+    "title": "Memory locality and false sharing",
+    "level": "Core",
+    "why": "Big-O does not predict all runtime.",
+    "idea": "Contiguous data improves spatial locality; independent writes on same cache line can cause coherence traffic.",
+    "example": "Per-thread counters share a cache line; pad/partition counters.",
+    "trap": "Padding wastes space; benchmark before optimizing.",
+    "question": "Why array faster than linked list traversal?",
+    "answer": "Prefetching, fewer indirections and better locality.",
+    "links": []
+  },
+  {
+    "id": "threads",
+    "section": "Coding & engineering",
+    "title": "Threads, processes and async",
+    "level": "Core",
+    "why": "Choose concurrency model.",
+    "idea": "Processes isolate address spaces; threads share state; async multiplexes waiting work; parallelism needs execution resources.",
+    "example": "HTTP I/O benefits from async; CPU-heavy tasks may require parallel workers.",
+    "trap": "Async does not make CPU work faster automatically.",
+    "question": "How choose?",
+    "answer": "Measure CPU vs I/O, blocking libraries, memory, scheduling and failure isolation.",
+    "links": []
+  },
+  {
+    "id": "locks",
+    "section": "Coding & engineering",
+    "title": "Deadlock and synchronization",
+    "level": "Core",
+    "why": "Prevent concurrency hangs.",
+    "idea": "Deadlock requires mutual exclusion, hold-and-wait, no preemption, circular wait under classical model.",
+    "example": "Two threads acquire locks in opposite order.",
+    "trap": "Timeouts may hide deadlock but not ensure correctness.",
+    "question": "How prevent?",
+    "answer": "Global lock ordering, smaller lock scopes, avoid external calls under locks.",
+    "links": [
+      "threads"
+    ]
+  },
+  {
+    "id": "memory",
+    "section": "Coding & engineering",
+    "title": "Memory ordering and atomicity",
+    "level": "Core",
+    "why": "Understand why race-free-looking code fails.",
+    "idea": "Language memory model governs visibility; locks/atomic acquire-release create synchronization.",
+    "example": "Flag published before payload visibility without proper synchronization.",
+    "trap": "Atomic increment does not make compound invariant atomic.",
+    "question": "How safely publish shared object?",
+    "answer": "Initialize then publish via proper synchronized primitive.",
+    "links": [
+      "threads",
+      "locks"
+    ]
+  },
+  {
+    "id": "perf",
+    "section": "Coding & engineering",
+    "title": "Profiling and benchmarking",
+    "level": "Core",
+    "why": "Optimize measured bottlenecks.",
+    "idea": "Measure wall/CPU time, allocation, GC, I/O, contention and tails with representative data.",
+    "example": "Benchmark request load open-loop to expose queue buildup.",
+    "trap": "Coordinated omission hides waiting; microbenchmark may not predict service performance.",
+    "question": "What first in latency regression?",
+    "answer": "Compare traces and profiles before changing algorithms.",
+    "links": [
+      "locality",
+      "latency"
+    ]
+  },
+  {
+    "id": "api",
+    "section": "Coding & engineering",
+    "title": "API contract and compatibility",
+    "level": "Core",
+    "why": "Prevent breaking consumers.",
+    "idea": "Define semantics, errors, pagination, idempotency, auth and versioning; additive changes first.",
+    "example": "Add optional field then migrate clients before removing old field.",
+    "trap": "Adding enum values may break exhaustive clients.",
+    "question": "How evolve safely?",
+    "answer": "Contract tests, compatibility windows, telemetry, staged rollout.",
+    "links": [
+      "migration",
+      "idempotency"
+    ]
+  },
+  {
+    "id": "patterns",
+    "section": "Coding & engineering",
+    "title": "Design patterns as tradeoffs",
+    "level": "Core",
+    "why": "Avoid overengineering object design.",
+    "idea": "Strategy replaces behavior; adapter translates interfaces; decorator adds behavior; factory encapsulates construction.",
+    "example": "Choose payment provider via strategy, adapt provider responses.",
+    "trap": "Patterns are not a requirement; unnecessary abstractions add complexity.",
+    "question": "How design extensible code?",
+    "answer": "Introduce seams around actual variations, keep invariants local.",
+    "links": []
+  },
+  {
+    "id": "testing",
+    "section": "Coding & engineering",
+    "title": "Testing and property-based checks",
+    "level": "Core",
+    "why": "Validate behavior and failure modes.",
+    "idea": "Unit tests isolate logic; integration tests validate real dependencies; property tests check invariants.",
+    "example": "Randomly generate bookings and assert sold <= stock.",
+    "trap": "Mock-only tests can miss transactions and network semantics.",
+    "question": "How test retry safety?",
+    "answer": "Inject timeout after side effect and verify one external effect.",
+    "links": [
+      "idempotency"
+    ]
+  },
+  {
+    "id": "review",
+    "section": "Coding & engineering",
+    "title": "Code review and maintainability",
+    "level": "Core",
+    "why": "Improve correctness, clarity and ownership.",
+    "idea": "Review contracts, invariants, failure paths, complexity, tests, security and compatibility.",
+    "example": "A PR adds retries: check timeout, idempotency and attempt budget.",
+    "trap": "Nitpicks can obscure critical issues.",
+    "question": "What comment first?",
+    "answer": "Prioritize correctness and user impact; explain concrete failure and fix.",
+    "links": [
+      "retry",
+      "testing"
+    ]
+  },
+  {
+    "id": "debug",
+    "section": "Coding & engineering",
+    "title": "Debugging production issues",
+    "level": "Core",
+    "why": "Resolve incidents without random changes.",
+    "idea": "Reproduce or bound, inspect evidence, form falsifiable hypotheses, isolate, fix, verify.",
+    "example": "Memory grows: compare heap snapshots and retention paths.",
+    "trap": "Correlation with deployment is a lead, not proof.",
+    "question": "What if cannot reproduce?",
+    "answer": "Add targeted telemetry, compare affected cohorts, mitigate safely.",
+    "links": [
+      "observability",
+      "perf"
+    ]
+  },
+  {
+    "id": "network",
+    "section": "Coding & engineering",
+    "title": "TCP, HTTP and connection reuse",
+    "level": "Core",
+    "why": "Understand network latency and failure.",
+    "idea": "TCP ordered reliable byte stream; HTTP/2 multiplexes streams but TCP loss can block across streams; HTTP/3 uses QUIC streams.",
+    "example": "One packet loss delays TCP delivery to multiple HTTP/2 streams.",
+    "trap": "Reliable transport does not mean application request succeeded.",
+    "question": "How reduce connection setup cost?",
+    "answer": "Reuse connections, pool appropriately, measure DNS/TLS latency.",
+    "links": [
+      "retry"
+    ]
+  },
+  {
+    "id": "os",
+    "section": "Coding & engineering",
+    "title": "Virtual memory and scheduling",
+    "level": "Core",
+    "why": "Understand resource behavior under load.",
+    "idea": "Page tables map virtual to physical memory; page faults, swapping and context switches cost time.",
+    "example": "Working set exceeds RAM, major faults increase latency.",
+    "trap": "Allocated virtual address space is not physical resident size.",
+    "question": "How diagnose memory pressure?",
+    "answer": "RSS, faults, swap, allocator and OS/cgroup limits.",
+    "links": [
+      "perf"
+    ]
+  },
+  {
+    "id": "security-code",
+    "section": "Coding & engineering",
+    "title": "Secure coding",
+    "level": "Core",
+    "why": "Avoid common application vulnerabilities.",
+    "idea": "Parameterized SQL, output encoding by context, CSRF defenses as applicable, safe deserialization, authorization checks.",
+    "example": "Bind SQL parameters instead of string interpolation.",
+    "trap": "Escaping is not universal; client validation is insufficient.",
+    "question": "How handle secrets?",
+    "answer": "Use scoped secret store, rotation, avoid logging or committing them.",
+    "links": [
+      "security"
+    ]
+  }
+]

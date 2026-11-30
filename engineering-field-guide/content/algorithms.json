@@ -1,0 +1,343 @@
+[
+  {
+    "id": "arrays",
+    "section": "Algorithms",
+    "title": "Arrays and prefix sums",
+    "level": "Core",
+    "why": "Recognize range aggregate patterns.",
+    "idea": "Prefix P[i+1]=P[i]+a[i]; sum(l,r)=P[r+1]−P[l].",
+    "example": "Sum [2,4,1] from index 1 to 2 =5.",
+    "trap": "Prefix sum alone cannot find arbitrary exact-sum subarrays efficiently.",
+    "question": "What if many point updates?",
+    "answer": "Fenwick/segment tree rather than recomputing all prefixes.",
+    "links": []
+  },
+  {
+    "id": "hashmap",
+    "section": "Algorithms",
+    "title": "Hash tables",
+    "level": "Core",
+    "why": "Fast lookup and counting.",
+    "idea": "Expected O(1) lookups under suitable hashing, collision handling and load factor; worst case differs.",
+    "example": "Complement lookup for Two Sum.",
+    "trap": "Hash keys must be stable; hash equality must agree with key equality.",
+    "question": "When use ordered tree instead?",
+    "answer": "Need predecessor, range, sorted traversal.",
+    "links": []
+  },
+  {
+    "id": "window",
+    "section": "Algorithms",
+    "title": "Sliding window",
+    "level": "Core",
+    "why": "Avoid checking every contiguous interval.",
+    "idea": "Maintain state as left/right boundaries move; use monotonic feasibility or fixed window.",
+    "example": "Longest substring with no duplicate: shrink until valid.",
+    "trap": "For exact sum with negative numbers, shrink-on-large-sum fails.",
+    "question": "What if negative values?",
+    "answer": "Prefix sum + hash map often replaces variable window.",
+    "links": [
+      "arrays",
+      "hashmap"
+    ],
+    "diagram": "a b c a b c b b\n[ a b c ] → repeated a\n  [ b c a ] → move left past old a"
+  },
+  {
+    "id": "pointers",
+    "section": "Algorithms",
+    "title": "Two pointers",
+    "level": "Core",
+    "why": "Exploit ordered structure or invariant.",
+    "idea": "Move endpoints according to monotonic comparison or partition invariant.",
+    "example": "Sorted Two Sum: sum too small means move left forward.",
+    "trap": "Requires sorted input or another valid elimination proof.",
+    "question": "Why O(n)?",
+    "answer": "Each pointer advances at most n times.",
+    "links": []
+  },
+  {
+    "id": "binary",
+    "section": "Algorithms",
+    "title": "Binary search and monotone predicates",
+    "level": "Core",
+    "why": "Find boundaries, not only exact values.",
+    "idea": "Maintain invariant: answer in [lo,hi]; test monotone predicate, shrink interval.",
+    "example": "Find smallest feasible shipping capacity.",
+    "trap": "Off-by-one and nonmonotone feasibility.",
+    "question": "How recognize?",
+    "answer": "All candidates before boundary fail and after succeed (or reversed).",
+    "links": [
+      "arrays"
+    ]
+  },
+  {
+    "id": "heap",
+    "section": "Algorithms",
+    "title": "Heaps and top K",
+    "level": "Core",
+    "why": "Maintain best candidates without full sorting.",
+    "idea": "Binary heap gives O(log n) push/pop and O(1) peek; min-heap of size k retains k largest.",
+    "example": "Track kth largest stream element.",
+    "trap": "Heap does not support fast arbitrary lookup or sorted traversal.",
+    "question": "When use quickselect?",
+    "answer": "Offline one-time selection, expected linear time.",
+    "links": [
+      "selection"
+    ],
+    "diagram": "       2\n      / \\\n     5   3\n    / \\  /\n   8  7 9\nMin-heap: parent ≤ children; root is minimum."
+  },
+  {
+    "id": "selection",
+    "section": "Algorithms",
+    "title": "Quickselect",
+    "level": "Core",
+    "why": "Find order statistic without sorting.",
+    "idea": "Partition and recurse/iterate only toward desired rank; random pivot expected O(n), worst O(n²).",
+    "example": "Find median of unsorted batch.",
+    "trap": "Repeated duplicates and bad pivots need robust partition.",
+    "question": "Guaranteed linear selection?",
+    "answer": "Median of medians, often with larger constants.",
+    "links": []
+  },
+  {
+    "id": "stack",
+    "section": "Algorithms",
+    "title": "Monotonic stack",
+    "level": "Core",
+    "why": "Resolve nearest greater/smaller efficiently.",
+    "idea": "Maintain monotonic unresolved candidates, pop when new value settles answer.",
+    "example": "Daily temperatures: next warmer day.",
+    "trap": "Strict vs non-strict comparisons change duplicate behavior.",
+    "question": "Why amortized linear?",
+    "answer": "Each element pushed/popped at most once.",
+    "links": []
+  },
+  {
+    "id": "intervals",
+    "section": "Algorithms",
+    "title": "Intervals and sweep line",
+    "level": "Core",
+    "why": "Handle overlap and peak concurrency.",
+    "idea": "Sort endpoints or intervals; process ends before starts for half-open intervals.",
+    "example": "[0,10),[10,15) use one room.",
+    "trap": "Boundary convention must be explicit.",
+    "question": "How compute maximum overlap?",
+    "answer": "Sweep +1 at start, −1 at end, track maximum.",
+    "links": [
+      "heap"
+    ]
+  },
+  {
+    "id": "graph",
+    "section": "Algorithms",
+    "title": "Graph traversal BFS/DFS",
+    "level": "Core",
+    "why": "Choose shortest hop vs exploration.",
+    "idea": "BFS queue explores distance layers; DFS explores depth with stack/recursion; O(V+E).",
+    "example": "Shortest path in an unweighted graph uses BFS.",
+    "trap": "Mark visited when enqueued; recursive DFS may overflow.",
+    "question": "When BFS fails for shortest paths?",
+    "answer": "Unequal edge costs require suitable weighted algorithm.",
+    "links": []
+  },
+  {
+    "id": "topo",
+    "section": "Algorithms",
+    "title": "Topological sorting",
+    "level": "Core",
+    "why": "Schedule dependencies and detect cycles.",
+    "idea": "Kahn algorithm removes zero-indegree nodes; O(V+E).",
+    "example": "Compile libraries before dependents.",
+    "trap": "Only DAGs have topological order.",
+    "question": "How choose lexicographically smallest order?",
+    "answer": "Use min-heap for ready vertices.",
+    "links": [
+      "graph",
+      "heap"
+    ],
+    "diagram": "A → B ─┐\n└─→ C ─┴→ D\nReady: A, then B/C, then D."
+  },
+  {
+    "id": "shortest",
+    "section": "Algorithms",
+    "title": "Dijkstra and weighted shortest paths",
+    "level": "Core",
+    "why": "Find cheapest routes.",
+    "idea": "Dijkstra settles smallest tentative distance with nonnegative weights; Bellman-Ford allows negative edges and detects reachable negative cycles.",
+    "example": "Road costs use Dijkstra.",
+    "trap": "Negative weights invalidate greedy settlement.",
+    "question": "When use BFS?",
+    "answer": "All edges have equal positive cost.",
+    "links": [
+      "graph",
+      "heap"
+    ]
+  },
+  {
+    "id": "union",
+    "section": "Algorithms",
+    "title": "Union-Find",
+    "level": "Core",
+    "why": "Maintain dynamic connectivity.",
+    "idea": "Path compression and union by size/rank give amortized inverse Ackermann time.",
+    "example": "Adding network links and checking components.",
+    "trap": "Does not efficiently support general edge deletion.",
+    "question": "When Kruskal?",
+    "answer": "Sort weighted edges, add if endpoints disconnected.",
+    "links": [
+      "graph"
+    ]
+  },
+  {
+    "id": "dp",
+    "section": "Algorithms",
+    "title": "Dynamic programming",
+    "level": "Core",
+    "why": "Avoid recomputing overlapping subproblems.",
+    "idea": "Define state, recurrence, base cases, evaluation order and answer; compress memory if dependencies allow.",
+    "example": "Coin change dp[x]=1+min(dp[x−coin]).",
+    "trap": "Greedy may fail; state must contain necessary information.",
+    "question": "How distinguish from backtracking?",
+    "answer": "DP merges equivalent subproblems; backtracking explores choices.",
+    "links": []
+  },
+  {
+    "id": "greedy",
+    "section": "Algorithms",
+    "title": "Greedy algorithms",
+    "level": "Core",
+    "why": "Know when local decisions are globally safe.",
+    "idea": "Prove exchange, cut or stays-ahead property.",
+    "example": "Earliest finishing interval maximizes nonoverlapping count.",
+    "trap": "Earliest starting or shortest interval need not work.",
+    "question": "How justify?",
+    "answer": "Show an optimal solution can exchange first choice without worsening outcome.",
+    "links": [
+      "intervals"
+    ]
+  },
+  {
+    "id": "backtrack",
+    "section": "Algorithms",
+    "title": "Backtracking and pruning",
+    "level": "Core",
+    "why": "Enumerate constrained solutions.",
+    "idea": "Choose, recurse, undo; prune invalid partial states; exponential output often unavoidable.",
+    "example": "Generate permutations, solve word search.",
+    "trap": "Shared mutable state must be restored even after branch failure.",
+    "question": "When memoize?",
+    "answer": "When equivalent states repeat and future depends only on state.",
+    "links": [
+      "dp"
+    ]
+  },
+  {
+    "id": "trie",
+    "section": "Algorithms",
+    "title": "Tries and string matching",
+    "level": "Core",
+    "why": "Efficient prefix lookup and multi-character matching.",
+    "idea": "Trie edges represent characters; KMP uses prefix failure function for linear substring search.",
+    "example": "Autocomplete by prefix; KMP find pattern in text.",
+    "trap": "Trie memory can be high; output enumeration adds cost.",
+    "question": "When use hashing?",
+    "answer": "Exact lookup, not ordered prefix enumeration.",
+    "links": [
+      "hashmap"
+    ]
+  },
+  {
+    "id": "range-tree",
+    "section": "Algorithms",
+    "title": "Fenwick and segment trees",
+    "level": "Core",
+    "why": "Support updates and range queries.",
+    "idea": "Fenwick prefix sums O(log n); segment trees aggregate associative operations O(log n).",
+    "example": "Live sales counts per minute with corrections.",
+    "trap": "Fenwick range inversion assumes appropriate algebra; min updates need care.",
+    "question": "Which for range minimum?",
+    "answer": "Segment tree with min monoid.",
+    "links": [
+      "arrays"
+    ]
+  },
+  {
+    "id": "amortized",
+    "section": "Algorithms",
+    "title": "Amortized analysis",
+    "level": "Core",
+    "why": "Understand operation sequences, not just worst individual call.",
+    "idea": "Geometric resizing copies 1+2+4+…<2n elements across n appends.",
+    "example": "Dynamic array append amortized O(1).",
+    "trap": "Not the same as expected random runtime.",
+    "question": "How handle latency spike?",
+    "answer": "Reserve capacity or incremental migration when needed.",
+    "links": [
+      "stack"
+    ]
+  },
+  {
+    "id": "bit",
+    "section": "Algorithms",
+    "title": "Bit manipulation",
+    "level": "Core",
+    "why": "Use compact state and parity.",
+    "idea": "XOR cancels identical pairs; x & (x−1) clears lowest set bit for positive integers.",
+    "example": "Find lone number when every other number occurs twice.",
+    "trap": "Assumptions on multiplicity and signed width matter.",
+    "question": "When bitmask DP?",
+    "answer": "Small sets with state over subsets; 2^n growth.",
+    "links": [
+      "dp"
+    ]
+  },
+  {
+    "id": "linked",
+    "section": "Algorithms",
+    "title": "Linked lists and pointer invariants",
+    "level": "Core",
+    "why": "Manipulate nodes without losing references.",
+    "idea": "Singly linked lists support constant-time insertion after a known node; doubly linked lists enable removal of known nodes.",
+    "example": "Reverse by saving next before rewiring current pointer.",
+    "trap": "Finding node or predecessor is linear; pointer chasing hurts locality.",
+    "question": "Why LRU needs doubly linked list?",
+    "answer": "Remove known node and move to front in O(1).",
+    "links": [
+      "hashmap",
+      "locality"
+    ],
+    "diagram": "Before: 1 → 2 → 3 → null\nSave next before changing current.next.\nAfter:  null ← 1 ← 2 ← 3 (new head)"
+  },
+  {
+    "id": "trees",
+    "section": "Algorithms",
+    "title": "Binary trees and search trees",
+    "level": "Core",
+    "why": "Recognize recursive structure and ordering guarantees.",
+    "idea": "Traversal O(n); balanced BST lookup O(log n); unbalanced BST may be linear.",
+    "example": "Tree height, diameter and BST validation use different recursive state.",
+    "trap": "Local parent comparisons do not validate a BST globally.",
+    "question": "How validate BST?",
+    "answer": "Pass allowed lower and upper bounds through recursion.",
+    "links": [
+      "graph",
+      "btree"
+    ]
+  },
+  {
+    "id": "median",
+    "section": "Algorithms",
+    "title": "Two heaps and order statistics",
+    "level": "Core",
+    "why": "Maintain running median under online insertion.",
+    "idea": "Max heap for lower half, min heap for upper half; keep sizes within one and max lower <= min upper.",
+    "example": "Stream 2, 1, 5 gives medians 2, 1.5, 2.",
+    "trap": "Arbitrary deletion requires extra indexing or lazy deletion.",
+    "question": "Median in sliding window?",
+    "answer": "Two heaps with lazy removal or ordered multiset.",
+    "links": [
+      "heap"
+    ],
+    "diagram": "Lower half (max heap)   Upper half (min heap)\n       [2,1]       |       [4,5]\nMedian = (2 + 4) / 2 = 3"
+  }
+]

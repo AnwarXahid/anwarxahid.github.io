@@ -1,0 +1,13 @@
+{
+  "id": "custom-example",
+  "section": "System design",
+  "title": "Example topic",
+  "level": "Core",
+  "why": "What problem makes this useful?",
+  "idea": "Explain the mechanism in a few sentences.",
+  "example": "A concrete scenario with an outcome.",
+  "trap": "When the technique fails or is a bad choice.",
+  "question": "A recall or interview question.",
+  "answer": "A concise sample answer.",
+  "links": ["cache", "stampede"]
+}

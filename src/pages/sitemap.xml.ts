@@ -22,6 +22,7 @@ export async function GET() {
     "/exam/",
     "/exam/privacy/",
     "/math/",
+    "/engineering/",
     "/game/",
     "/game/save-my-bro/",
   ];

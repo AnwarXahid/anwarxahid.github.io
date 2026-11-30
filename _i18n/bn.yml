@@ -12,6 +12,7 @@ ui:
   nav.projects: "প্রজেক্ট"
   nav.lab: "Unsupervised Lab"
   nav.labShort: "ল্যাব"
+  nav.engineering: "ইঞ্জিনিয়ারিং"
   nav.contact: "যোগাযোগ"
   nav.publications: "প্রকাশনা"
   nav.experience: "অভিজ্ঞতা"

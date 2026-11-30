@@ -1,0 +1,108 @@
+[
+  {
+    "id": "p-rate",
+    "section": "Portfolio projects",
+    "title": "Build a distributed rate limiter",
+    "level": "Core",
+    "why": "Demonstrate measurable system design skills.",
+    "idea": "Implement token bucket, concurrent atomic updates, per-key TTL, Redis-backed variant and fault behavior.",
+    "example": "Benchmark throughput and p99 at 1, 10, 100 concurrent clients.",
+    "trap": "Do not claim distributed precision without testing network/clock assumptions.",
+    "question": "What should the GitHub repo contain?",
+    "answer": "Architecture decision record, API, tests, load script, failure experiment, results and limitations.",
+    "links": [
+      "rate-limit",
+      "rate-design",
+      "testing"
+    ]
+  },
+  {
+    "id": "p-cache",
+    "section": "Portfolio projects",
+    "title": "Build a cache and stampede simulator",
+    "level": "Core",
+    "why": "Connect data structures with system reliability.",
+    "idea": "Implement LRU, TTL, request coalescing and bounded DB fallback; compare policies.",
+    "example": "Simulate hot keys and simultaneous expiry; chart DB request rate.",
+    "trap": "Do not treat simulated latency as production benchmark.",
+    "question": "How prove benefit?",
+    "answer": "Compare baseline vs protected cache using identical workload and report hit rate, p99, backend load.",
+    "links": [
+      "cache",
+      "stampede",
+      "heap"
+    ]
+  },
+  {
+    "id": "p-store",
+    "section": "Portfolio projects",
+    "title": "Build a miniature LSM key-value store",
+    "level": "Core",
+    "why": "Understand storage by implementation.",
+    "idea": "WAL, memtable, sorted immutable files, merge, tombstones, recovery; optional Bloom filter.",
+    "example": "Crash between WAL and flush; recover latest acknowledged values under chosen fsync policy.",
+    "trap": "Do not present toy engine as production durable DB.",
+    "question": "How evaluate?",
+    "answer": "Measure write amp, reads per lookup, recovery, compaction and correctness against map oracle.",
+    "links": [
+      "lsm",
+      "bloom",
+      "wal",
+      "amplification"
+    ]
+  },
+  {
+    "id": "p-scheduler",
+    "section": "Portfolio projects",
+    "title": "Build a durable DAG job scheduler",
+    "level": "Core",
+    "why": "Show algorithms integrated into fault-tolerant software.",
+    "idea": "Persist jobs, dependencies, leases, fencing and idempotent results; worker pool and retry policy.",
+    "example": "Kill worker midway, resume task and reject stale completion.",
+    "trap": "A queue alone does not guarantee once-only effects.",
+    "question": "What to demo?",
+    "answer": "Dependency graph, retries, worker crash test, concurrency metrics and design limitations.",
+    "links": [
+      "jobs-design",
+      "topo",
+      "fencing",
+      "idempotency"
+    ]
+  },
+  {
+    "id": "p-ledger",
+    "section": "Portfolio projects",
+    "title": "Build a transactional checkout sandbox",
+    "level": "Core",
+    "why": "Demonstrate database correctness and workflow recovery.",
+    "idea": "Inventory reservation, fake payment provider, outbox, idempotency, expiration and reconciliation.",
+    "example": "100 clients compete for stock 10; verify no more than 10 confirmations.",
+    "trap": "Use fake payments only; test unknown outcomes explicitly.",
+    "question": "What to include?",
+    "answer": "Schema, transaction tests, fault injection, state machine and incident-style writeup.",
+    "links": [
+      "checkout-design",
+      "transactions",
+      "saga",
+      "outbox"
+    ]
+  },
+  {
+    "id": "p-search",
+    "section": "Portfolio projects",
+    "title": "Build a mini search engine",
+    "level": "Core",
+    "why": "Show algorithm and data structure fluency.",
+    "idea": "Inverted index, tokenizer, postings intersection, ranking, update and query benchmark.",
+    "example": "Compare full scan vs index for a public or synthetic corpus.",
+    "trap": "Do not overclaim relevance from speed alone.",
+    "question": "What to report?",
+    "answer": "Index size, build time, p50/p99 query time, simple relevance checks and limitations.",
+    "links": [
+      "search-design",
+      "trie",
+      "hashmap",
+      "heap"
+    ]
+  }
+]

@@ -1,0 +1,240 @@
+[
+  {
+    "id": "sql-second",
+    "section": "SQL practice",
+    "title": "Second-highest distinct salary",
+    "level": "Core",
+    "why": "Practice writing correct queries and explaining edge cases.",
+    "idea": "Find highest value strictly below maximum.",
+    "example": "Run against the supplied employees/orders fixture.",
+    "trap": "Handle ties, NULLs and deterministic ordering explicitly.",
+    "question": "Return second-highest distinct salary, NULL if absent.",
+    "answer": "SELECT MAX(salary) FROM employees WHERE salary < (SELECT MAX(salary) FROM employees);",
+    "links": [
+      "index"
+    ],
+    "language": "sql",
+    "code": "SELECT MAX(salary) FROM employees WHERE salary < (SELECT MAX(salary) FROM employees);",
+    "expected": [
+      [
+        100
+      ]
+    ]
+  },
+  {
+    "id": "sql-rank",
+    "section": "SQL practice",
+    "title": "Top two salary ranks per department",
+    "level": "Core",
+    "why": "Practice writing correct queries and explaining edge cases.",
+    "idea": "DENSE_RANK per department, filter outside window.",
+    "example": "Run against the supplied employees/orders fixture.",
+    "trap": "Handle ties, NULLs and deterministic ordering explicitly.",
+    "question": "Return all employees in top two distinct salary ranks for each department; include ties.",
+    "answer": "WITH r AS (SELECT name, dept, salary, DENSE_RANK() OVER (PARTITION BY dept ORDER BY salary DESC) AS rk FROM employees WHERE salary IS NOT NULL) SELECT name,dept,salary FROM r WHERE rk<=2 ORDER BY dept,salary DESC,name;",
+    "links": [
+      "query-plan"
+    ],
+    "language": "sql",
+    "code": "WITH r AS (SELECT name, dept, salary, DENSE_RANK() OVER (PARTITION BY dept ORDER BY salary DESC) AS rk FROM employees WHERE salary IS NOT NULL) SELECT name,dept,salary FROM r WHERE rk<=2 ORDER BY dept,salary DESC,name;",
+    "expected": [
+      [
+        "Dan",
+        "HR",
+        100
+      ],
+      [
+        "Eve",
+        "HR",
+        80
+      ],
+      [
+        "Ada",
+        "IT",
+        120
+      ],
+      [
+        "Ben",
+        "IT",
+        120
+      ],
+      [
+        "Cy",
+        "IT",
+        90
+      ]
+    ]
+  },
+  {
+    "id": "sql-anti",
+    "section": "SQL practice",
+    "title": "Customers without orders",
+    "level": "Core",
+    "why": "Practice writing correct queries and explaining edge cases.",
+    "idea": "NOT EXISTS avoids NULL trap of NOT IN.",
+    "example": "Run against the supplied employees/orders fixture.",
+    "trap": "Handle ties, NULLs and deterministic ordering explicitly.",
+    "question": "Find customer IDs with no orders.",
+    "answer": "SELECT id FROM customers c WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id=c.id) ORDER BY id;",
+    "links": [
+      "joins",
+      "index"
+    ],
+    "language": "sql",
+    "code": "SELECT id FROM customers c WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id=c.id) ORDER BY id;",
+    "expected": [
+      [
+        3
+      ]
+    ]
+  },
+  {
+    "id": "sql-running",
+    "section": "SQL practice",
+    "title": "Running customer spend",
+    "level": "Core",
+    "why": "Practice writing correct queries and explaining edge cases.",
+    "idea": "Window SUM with ROWS and stable ordering.",
+    "example": "Run against the supplied employees/orders fixture.",
+    "trap": "Handle ties, NULLs and deterministic ordering explicitly.",
+    "question": "Return order ID, customer ID, cumulative amount ordered by time then ID. Ignore unassigned orders.",
+    "answer": "SELECT id, customer_id, SUM(amount) OVER (PARTITION BY customer_id ORDER BY created_at,id ROWS UNBOUNDED PRECEDING) AS total FROM orders WHERE customer_id IS NOT NULL ORDER BY customer_id,created_at,id;",
+    "links": [
+      "index"
+    ],
+    "language": "sql",
+    "code": "SELECT id, customer_id, SUM(amount) OVER (PARTITION BY customer_id ORDER BY created_at,id ROWS UNBOUNDED PRECEDING) AS total FROM orders WHERE customer_id IS NOT NULL ORDER BY customer_id,created_at,id;",
+    "expected": [
+      [
+        1,
+        1,
+        10
+      ],
+      [
+        2,
+        1,
+        30
+      ],
+      [
+        3,
+        2,
+        15
+      ],
+      [
+        4,
+        2,
+        20
+      ]
+    ]
+  },
+  {
+    "id": "sql-latest",
+    "section": "SQL practice",
+    "title": "Latest order for each customer",
+    "level": "Core",
+    "why": "Practice writing correct queries and explaining edge cases.",
+    "idea": "ROW_NUMBER ordered by timestamp and ID descending.",
+    "example": "Run against the supplied employees/orders fixture.",
+    "trap": "Handle ties, NULLs and deterministic ordering explicitly.",
+    "question": "Return one latest order per assigned customer; ties go to larger order ID.",
+    "answer": "WITH r AS (SELECT id,customer_id,ROW_NUMBER() OVER(PARTITION BY customer_id ORDER BY created_at DESC,id DESC) rn FROM orders WHERE customer_id IS NOT NULL) SELECT customer_id,id FROM r WHERE rn=1 ORDER BY customer_id;",
+    "links": [
+      "pagination",
+      "index"
+    ],
+    "language": "sql",
+    "code": "WITH r AS (SELECT id,customer_id,ROW_NUMBER() OVER(PARTITION BY customer_id ORDER BY created_at DESC,id DESC) rn FROM orders WHERE customer_id IS NOT NULL) SELECT customer_id,id FROM r WHERE rn=1 ORDER BY customer_id;",
+    "expected": [
+      [
+        1,
+        2
+      ],
+      [
+        2,
+        4
+      ]
+    ]
+  },
+  {
+    "id": "sql-count",
+    "section": "SQL practice",
+    "title": "Order counts including zero",
+    "level": "Core",
+    "why": "Practice writing correct queries and explaining edge cases.",
+    "idea": "LEFT JOIN and count non-null order ID, not COUNT(*).",
+    "example": "Run against the supplied employees/orders fixture.",
+    "trap": "Handle ties, NULLs and deterministic ordering explicitly.",
+    "question": "Count orders for every customer, including customers without orders.",
+    "answer": "SELECT c.id,COUNT(o.id) FROM customers c LEFT JOIN orders o ON o.customer_id=c.id GROUP BY c.id ORDER BY c.id;",
+    "links": [
+      "joins"
+    ],
+    "language": "sql",
+    "code": "SELECT c.id,COUNT(o.id) FROM customers c LEFT JOIN orders o ON o.customer_id=c.id GROUP BY c.id ORDER BY c.id;",
+    "expected": [
+      [
+        1,
+        2
+      ],
+      [
+        2,
+        2
+      ],
+      [
+        3,
+        0
+      ]
+    ]
+  },
+  {
+    "id": "sql-cursor",
+    "section": "SQL practice",
+    "title": "Keyset pagination",
+    "level": "Core",
+    "why": "Practice writing correct queries and explaining edge cases.",
+    "idea": "Use composite strict comparison and stable ordering.",
+    "example": "Run against the supplied employees/orders fixture.",
+    "trap": "Handle ties, NULLs and deterministic ordering explicitly.",
+    "question": "Fetch next two orders after cursor (2026-01-01, 2), sorted ascending by date and ID.",
+    "answer": "SELECT id,created_at FROM orders WHERE (created_at,id) > ('2026-01-01',2) ORDER BY created_at,id LIMIT 2;",
+    "links": [
+      "pagination",
+      "index"
+    ],
+    "language": "sql",
+    "code": "SELECT id,created_at FROM orders WHERE (created_at,id) > ('2026-01-01',2) ORDER BY created_at,id LIMIT 2;",
+    "expected": [
+      [
+        3,
+        "2026-01-02"
+      ],
+      [
+        4,
+        "2026-01-03"
+      ]
+    ]
+  },
+  {
+    "id": "sql-duplicates",
+    "section": "SQL practice",
+    "title": "Find duplicate salary values",
+    "level": "Core",
+    "why": "Practice writing correct queries and explaining edge cases.",
+    "idea": "GROUP BY then HAVING count > 1.",
+    "example": "Run against the supplied employees/orders fixture.",
+    "trap": "Handle ties, NULLs and deterministic ordering explicitly.",
+    "question": "Return salaries shared by multiple employees, ignoring NULL.",
+    "answer": "SELECT salary,COUNT(*) FROM employees WHERE salary IS NOT NULL GROUP BY salary HAVING COUNT(*)>1 ORDER BY salary;",
+    "links": [
+      "query-plan"
+    ],
+    "language": "sql",
+    "code": "SELECT salary,COUNT(*) FROM employees WHERE salary IS NOT NULL GROUP BY salary HAVING COUNT(*)>1 ORDER BY salary;",
+    "expected": [
+      [
+        120,
+        2
+      ]
+    ]
+  }
+]

@@ -12,6 +12,7 @@ ui:
   nav.projects: "المشاريع"
   nav.lab: "Unsupervised Lab"
   nav.labShort: "المختبر"
+  nav.engineering: "الهندسة"
   nav.contact: "تواصل"
   nav.publications: "المنشورات"
   nav.experience: "الخبرات"

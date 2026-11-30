@@ -1,0 +1,457 @@
+[
+  {
+    "id": "capacity",
+    "section": "System design",
+    "title": "Capacity estimation",
+    "level": "Core",
+    "why": "Know whether a design can meet its workload.",
+    "idea": "Average QPS = daily requests / 86400; estimate peaks, bytes, retention, replication and headroom separately.",
+    "example": "86.4M requests/day = 1000 average QPS; a 5x peak means 5000 QPS.",
+    "trap": "DAU is not QPS; peak factors are assumptions.",
+    "question": "How would you size a service?",
+    "answer": "Estimate traffic mix, benchmark per-instance capacity at the SLO, then add failover headroom.",
+    "links": []
+  },
+  {
+    "id": "little",
+    "section": "System design",
+    "title": "Little’s Law",
+    "level": "Core",
+    "why": "Size concurrency, queues and connection pools.",
+    "idea": "L = λW for stable long-run averages, with consistent system boundaries.",
+    "example": "5000 requests/s at 200 ms means 1000 in-flight requests.",
+    "trap": "Concurrency is not necessarily threads.",
+    "question": "What if latency doubles at fixed throughput?",
+    "answer": "Average in-flight work doubles, potentially exhausting pools.",
+    "links": [
+      "queues"
+    ]
+  },
+  {
+    "id": "queues",
+    "section": "System design",
+    "title": "Queueing and saturation",
+    "level": "Core",
+    "why": "Understand sudden latency spikes.",
+    "idea": "M/M/1: W = 1/(μ−λ), assuming Poisson arrivals, exponential service and λ<μ.",
+    "example": "A 1000/s server at 990/s averages 100 ms vs 10 ms at 900/s under this model.",
+    "trap": "Real workloads can have bursts and heavy tails.",
+    "question": "Why avoid 100% utilization?",
+    "answer": "Queueing delay rises as spare capacity disappears; bound concurrency and measure tails.",
+    "links": [
+      "little"
+    ]
+  },
+  {
+    "id": "amdahl",
+    "section": "System design",
+    "title": "Amdahl’s Law",
+    "level": "Core",
+    "why": "Know why adding machines is not a cure.",
+    "idea": "Speedup = 1 / ((1−p)+p/N), fixed workload with fraction p parallelizable.",
+    "example": "95% parallelizable caps speedup at 20x.",
+    "trap": "Coordination overhead is not captured by the simple law.",
+    "question": "How do you improve a 10% serial bottleneck?",
+    "answer": "Reduce serial work before increasing parallel resources.",
+    "links": []
+  },
+  {
+    "id": "latency",
+    "section": "System design",
+    "title": "Tail latency and fan-out",
+    "level": "Core",
+    "why": "Averages hide user-facing slowness.",
+    "idea": "For independent calls, P(any exceeds t)=1−(1−p)^n.",
+    "example": "100 calls each with 1% slow probability give about 63% chance of at least one slow call.",
+    "trap": "Independence may not hold; hedging adds load.",
+    "question": "How reduce p99?",
+    "answer": "Bound fan-out, deadlines, optimize slow paths; hedge only safe requests.",
+    "links": [
+      "queues",
+      "hedge"
+    ]
+  },
+  {
+    "id": "slo",
+    "section": "System design",
+    "title": "SLOs and error budgets",
+    "level": "Core",
+    "why": "Make reliability measurable.",
+    "idea": "SLI measures behavior; SLO sets target; error budget is allowed failure.",
+    "example": "99.9% request success allows 1000 failures per million eligible requests.",
+    "trap": "Availability alone ignores correctness and latency.",
+    "question": "How do you prioritize reliability?",
+    "answer": "Track burn rate and business impact, limit risky releases when budget is consumed.",
+    "links": []
+  },
+  {
+    "id": "cache",
+    "section": "System design",
+    "title": "Caching and invalidation",
+    "level": "Core",
+    "why": "Read scaling without serving wrong data.",
+    "idea": "Choose cache-aside, write-through or asynchronous updates according to freshness.",
+    "example": "Product descriptions tolerate seconds of staleness; stock checkout may not.",
+    "trap": "TTL is not a correctness guarantee.",
+    "question": "How avoid stale overwrite after invalidation?",
+    "answer": "Version cache entries or use controlled invalidation; verify the authoritative state for critical writes.",
+    "links": [
+      "stampede",
+      "cdc"
+    ]
+  },
+  {
+    "id": "stampede",
+    "section": "System design",
+    "title": "Cache stampede and hot keys",
+    "level": "Core",
+    "why": "Protect the database when cache misses surge.",
+    "idea": "Coalesce concurrent misses, jitter TTLs, serve stale where safe, cap fallback.",
+    "example": "A viral product cache expires; one request refreshes while others reuse it.",
+    "trap": "A distributed lock can expire before work completes.",
+    "question": "Redis fails: what happens?",
+    "answer": "Bound fallback concurrency, shed load and gradually warm the cache.",
+    "links": [
+      "cache",
+      "load-shed"
+    ]
+  },
+  {
+    "id": "hash-ring",
+    "section": "System design",
+    "title": "Consistent hashing",
+    "level": "Core",
+    "why": "Reduce remapping during node changes.",
+    "idea": "Hash keys and virtual nodes on a ring; use next clockwise owner or rendezvous hashing.",
+    "example": "Adding one balanced node to four moves roughly one fifth of keys in expectation.",
+    "trap": "Does not solve hot keys or guarantee perfectly even load.",
+    "question": "Why not hash modulo N?",
+    "answer": "Changing N remaps many keys; consistent hashing limits movement.",
+    "links": []
+  },
+  {
+    "id": "sharding",
+    "section": "System design",
+    "title": "Sharding and hot partitions",
+    "level": "Core",
+    "why": "Scale storage and writes independently.",
+    "idea": "Choose shard key using access patterns, cardinality and load; replicate each shard.",
+    "example": "User ID distributes users; a single celebrity user may overload one shard.",
+    "trap": "Uniform key counts do not imply uniform traffic.",
+    "question": "How reshard online?",
+    "answer": "Copy, track changes, validate, cut over with routing versions, retire old copies.",
+    "links": [
+      "hash-ring",
+      "cdc"
+    ]
+  },
+  {
+    "id": "replication",
+    "section": "System design",
+    "title": "Replication and lag",
+    "level": "Core",
+    "why": "Choose between durability, latency and freshness.",
+    "idea": "Leader/follower or multi-leader protocols have different commit and conflict rules.",
+    "example": "A user writes a profile then reads a stale follower.",
+    "trap": "Async replica is not a zero-data-loss backup.",
+    "question": "How implement read-your-writes?",
+    "answer": "Read leader or wait for replica to reach the write’s position.",
+    "links": [
+      "cap",
+      "quorum"
+    ]
+  },
+  {
+    "id": "cap",
+    "section": "System design",
+    "title": "CAP and PACELC",
+    "level": "Core",
+    "why": "Understand guarantees during failure and normal operation.",
+    "idea": "During partition, cannot guarantee both linearizability and CAP availability; PACELC describes latency/consistency tradeoffs otherwise.",
+    "example": "A disconnected bank replica rejects withdrawals rather than inventing a balance.",
+    "trap": "Not simply choose any two forever.",
+    "question": "What guarantee matters for payments?",
+    "answer": "Preserve ledger invariants; reject or defer when safe coordination is unavailable.",
+    "links": [
+      "replication",
+      "consensus"
+    ]
+  },
+  {
+    "id": "quorum",
+    "section": "System design",
+    "title": "Quorum reads and writes",
+    "level": "Core",
+    "why": "Understand overlap and why it is insufficient alone.",
+    "idea": "R+W>N ensures intersection for fixed replica membership; protocol and version rules determine actual consistency.",
+    "example": "N=3, R=2, W=2 overlap.",
+    "trap": "Sloppy quorums or concurrent writes can break naive claims.",
+    "question": "Does quorum imply linearizability?",
+    "answer": "No; safe ordering, read protocol and membership also matter.",
+    "links": [
+      "cap",
+      "consensus"
+    ]
+  },
+  {
+    "id": "consensus",
+    "section": "System design",
+    "title": "Raft, Paxos and FLP",
+    "level": "Core",
+    "why": "Understand durable agreement under failures.",
+    "idea": "Consensus replicates an ordered state machine log; Raft uses terms, leader election and majority commitment. FLP limits guaranteed deterministic termination under full asynchrony with a possible crash.",
+    "example": "Five nodes tolerate two unavailable nodes for majority progress when timing and connectivity permit.",
+    "trap": "Majority acknowledgment alone is not the entire commit rule.",
+    "question": "What can minority do?",
+    "answer": "It cannot commit new consensus entries; stale reads require explicit semantics.",
+    "links": [
+      "quorum",
+      "fencing"
+    ]
+  },
+  {
+    "id": "fencing",
+    "section": "System design",
+    "title": "Leases and fencing tokens",
+    "level": "Core",
+    "why": "Stop a paused old leader from writing.",
+    "idea": "Issue monotonically increasing epochs and enforce them atomically at destination.",
+    "example": "A lease expires while A pauses; B has epoch 8, storage rejects A’s epoch 7.",
+    "trap": "Lock service alone cannot protect an unaware destination.",
+    "question": "How prevent split brain?",
+    "answer": "Consensus-backed leadership plus fencing at the resource.",
+    "links": [
+      "consensus"
+    ],
+    "diagram": "A lease #7 → pauses → resumes → rejected\nB lease #8 → destination stores epoch 8\nRule: stale epoch < current epoch → reject"
+  },
+  {
+    "id": "idempotency",
+    "section": "System design",
+    "title": "Idempotency and deduplication",
+    "level": "Core",
+    "why": "Retry without duplicating side effects.",
+    "idea": "Use operation ID, scoped unique key, payload validation and durable outcome; destination must participate.",
+    "example": "Payment timeout: retry same key, not new payment.",
+    "trap": "In-memory dedup disappears on restart; key reuse with changed payload is dangerous.",
+    "question": "Exactly-once delivery vs effects?",
+    "answer": "Define the boundary; use transactional dedup or destination idempotency.",
+    "links": [
+      "outbox",
+      "saga"
+    ]
+  },
+  {
+    "id": "outbox",
+    "section": "System design",
+    "title": "Transactional outbox and CDC",
+    "level": "Core",
+    "why": "Remove the DB/broker dual-write gap.",
+    "idea": "Write domain change and event in one transaction; relay by polling or CDC; consumers dedup.",
+    "example": "Order commits with event row; relay resumes after crash.",
+    "trap": "Relay can publish twice; monitor lag and retention.",
+    "question": "What if publish succeeds but marking sent fails?",
+    "answer": "Republish safely using durable consumer idempotency.",
+    "links": [
+      "idempotency",
+      "cdc"
+    ],
+    "diagram": "One DB transaction\n  ├── orders row\n  └── outbox row\n           ↓ after commit\n       relay → broker → deduplicating consumer"
+  },
+  {
+    "id": "saga",
+    "section": "System design",
+    "title": "Sagas and workflow state",
+    "level": "Core",
+    "why": "Coordinate business actions across services.",
+    "idea": "Commit local steps; persist state, compensations and reconciliation.",
+    "example": "Reserve item, authorize payment, confirm; if payment rejected, release reservation.",
+    "trap": "Compensation is not always reversible; timeout is unknown outcome.",
+    "question": "Can saga replace every transaction?",
+    "answer": "No; keep tightly coupled invariants in one atomic boundary where feasible.",
+    "links": [
+      "idempotency",
+      "outbox"
+    ]
+  },
+  {
+    "id": "cdc",
+    "section": "System design",
+    "title": "Change data capture",
+    "level": "Core",
+    "why": "Synchronize derived views without dual writes.",
+    "idea": "Read database change log and track durable positions; apply versioned idempotent updates.",
+    "example": "Build search index from product changes and backfill from snapshot.",
+    "trap": "Snapshot/log cutover and schema evolution need care.",
+    "question": "How rebuild index without missing writes?",
+    "answer": "Snapshot at known position then replay log from that boundary.",
+    "links": [
+      "outbox"
+    ]
+  },
+  {
+    "id": "retry",
+    "section": "System design",
+    "title": "Timeouts, retry budgets and jitter",
+    "level": "Core",
+    "why": "Avoid multiplying load during failure.",
+    "idea": "Use end-to-end deadline, bounded retry at one layer, exponential backoff with jitter; retry transient safe operations.",
+    "example": "Three layers each making 3 attempts can create 27 backend attempts.",
+    "trap": "Timeout does not prove operation failed.",
+    "question": "How choose a timeout?",
+    "answer": "Use downstream latency distribution and remaining caller deadline; account for connection setup.",
+    "links": [
+      "idempotency",
+      "load-shed"
+    ]
+  },
+  {
+    "id": "breaker",
+    "section": "System design",
+    "title": "Circuit breakers and bulkheads",
+    "level": "Core",
+    "why": "Contain a failing dependency.",
+    "idea": "Breaker stops calls during failure; bulkhead isolates resources; timeout bounds each call.",
+    "example": "Slow recommendation service should not consume checkout connection pool.",
+    "trap": "Breaker recovery probes need limits; shared bottlenecks remain.",
+    "question": "How degrade gracefully?",
+    "answer": "Serve checkout without recommendations, with isolated pools and bounded calls.",
+    "links": [
+      "retry"
+    ]
+  },
+  {
+    "id": "load-shed",
+    "section": "System design",
+    "title": "Backpressure and load shedding",
+    "level": "Core",
+    "why": "Prevent overload from becoming total outage.",
+    "idea": "Backpressure slows producers; shedding rejects excess work; bounded queues cap waiting.",
+    "example": "Reject low-priority requests when queue age exceeds deadline.",
+    "trap": "Infinite queues turn overload into memory failure.",
+    "question": "Queue full, what next?",
+    "answer": "Apply admission policy, return retry guidance where appropriate, track user-impact errors.",
+    "links": [
+      "queues",
+      "retry"
+    ]
+  },
+  {
+    "id": "hedge",
+    "section": "System design",
+    "title": "Hedged requests",
+    "level": "Core",
+    "why": "Reduce tail latency for safe reads.",
+    "idea": "Send bounded backup request after threshold; take first valid result and cancel remainder.",
+    "example": "A slow replica read can race a healthy replica.",
+    "trap": "Hedging saturated systems worsens overload; writes need idempotency.",
+    "question": "When enable?",
+    "answer": "Only with spare capacity, safe semantics, measured benefit and budget.",
+    "links": [
+      "latency"
+    ]
+  },
+  {
+    "id": "rate-limit",
+    "section": "System design",
+    "title": "Rate limiting algorithms",
+    "level": "Core",
+    "why": "Enforce fair usage and protect shared capacity.",
+    "idea": "Token bucket permits bursts; leaky bucket smooths output; sliding window controls recent rate.",
+    "example": "Bucket 100 tokens refills 20/s; long-run rate 20/s.",
+    "trap": "Distributed clocks, atomic updates and global quotas complicate precision.",
+    "question": "How distribute limiter?",
+    "answer": "Allocate per-region quotas or use shared atomic state; specify tolerated overshoot.",
+    "links": []
+  },
+  {
+    "id": "queue-stream",
+    "section": "System design",
+    "title": "Message queues versus streams",
+    "level": "Core",
+    "why": "Pick semantics rather than product names.",
+    "idea": "Work queues distribute jobs; retained logs allow replay and independent offsets.",
+    "example": "Email delivery queue vs audit event stream.",
+    "trap": "Ordering often only per partition; exactly-once broker semantics do not cover external effects.",
+    "question": "How handle poison messages?",
+    "answer": "Bound retry, dead-letter or quarantine, alert, provide replay tooling.",
+    "links": [
+      "idempotency",
+      "outbox"
+    ]
+  },
+  {
+    "id": "ordering",
+    "section": "System design",
+    "title": "Logical clocks and ordering",
+    "level": "Core",
+    "why": "Reason about causality without reliable wall clocks.",
+    "idea": "Lamport clocks preserve happened-before implication; vector clocks can distinguish concurrency under model assumptions.",
+    "example": "A send before B receive must have smaller logical timestamp.",
+    "trap": "Lamport order does not prove causality in reverse.",
+    "question": "How order chat messages?",
+    "answer": "Choose per-conversation sequence and define concurrent send tie-breaks.",
+    "links": [
+      "consensus"
+    ]
+  },
+  {
+    "id": "geo",
+    "section": "System design",
+    "title": "Multi-region design and disaster recovery",
+    "level": "Core",
+    "why": "Match availability, latency and recovery goals.",
+    "idea": "RPO is acceptable data loss window; RTO is acceptable recovery time. Synchronous cross-region writes increase latency.",
+    "example": "Region outage: fail over only to appropriately caught-up replica for strict data.",
+    "trap": "Replication is not backup; failback needs testing.",
+    "question": "How test DR?",
+    "answer": "Restore backup and run controlled failover exercises; measure actual RPO/RTO.",
+    "links": [
+      "replication",
+      "slo"
+    ]
+  },
+  {
+    "id": "observability",
+    "section": "System design",
+    "title": "Observability and incident diagnosis",
+    "level": "Core",
+    "why": "Find cause rather than only symptoms.",
+    "idea": "Use metrics, logs and traces; measure rate, errors, duration, saturation, queue age, business invariants.",
+    "example": "Latency rises after release; traces identify slow DB queries.",
+    "trap": "High-cardinality labels and secrets in logs are risks.",
+    "question": "What alert first?",
+    "answer": "User-impact SLO burn and actionable failures; attach runbook.",
+    "links": [
+      "slo"
+    ]
+  },
+  {
+    "id": "migration",
+    "section": "System design",
+    "title": "Zero-downtime changes",
+    "level": "Core",
+    "why": "Deploy safely while old and new code coexist.",
+    "idea": "Expand schema, deploy compatible readers/writers, backfill, verify, switch, contract.",
+    "example": "Rename field by adding new column, migrating, then removing old.",
+    "trap": "Dual writes and backfill races need versioning or transaction semantics.",
+    "question": "Can rollback after destructive schema change?",
+    "answer": "Not necessarily; delay destructive changes until compatibility window ends.",
+    "links": [
+      "cdc"
+    ]
+  },
+  {
+    "id": "security",
+    "section": "System design",
+    "title": "Security boundaries",
+    "level": "Core",
+    "why": "Design authorization and abuse protection upfront.",
+    "idea": "Authenticate identity, authorize per resource, validate inputs, least privilege, audit, protect secrets.",
+    "example": "User changes order ID in API; server checks ownership.",
+    "trap": "Authentication alone is not authorization.",
+    "question": "How prevent cross-tenant data leaks?",
+    "answer": "Enforce tenant scoping at data access and authorization; test negative cases.",
+    "links": []
+  }
+]

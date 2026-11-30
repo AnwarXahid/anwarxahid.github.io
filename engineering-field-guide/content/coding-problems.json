@@ -1,0 +1,2219 @@
+[
+  {
+    "id": "two-sum",
+    "section": "Coding problems",
+    "title": "Two Sum",
+    "level": "Core",
+    "why": "Need a complement and original indices.",
+    "idea": "Scan once; look up target−x among earlier values, then insert x.",
+    "example": "[2,7,11,15], 9 → [0,1]",
+    "trap": "Sorted input: two pointers O(n), O(1) extra space; preserve indices if needed.",
+    "question": "Return indices of two distinct integers summing to target; return [] if none.",
+    "answer": "Scan once; look up target−x among earlier values, then insert x. Complexity: Expected O(n) time, O(n) space.",
+    "links": [
+      "hashmap",
+      "pointers"
+    ],
+    "complexity": "Expected O(n) time, O(n) space.",
+    "variant": "Sorted input: two pointers O(n), O(1) extra space; preserve indices if needed.",
+    "function": "two_sum",
+    "cases": [
+      [
+        [
+          [
+            2,
+            7,
+            11,
+            15
+          ],
+          9
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      [
+        [
+          [
+            3,
+            3
+          ],
+          6
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      [
+        [
+          [
+            1
+          ],
+          2
+        ],
+        []
+      ]
+    ],
+    "language": "python",
+    "code": "def two_sum(a, target):\n    seen = {}\n    for i, x in enumerate(a):\n        if target-x in seen: return [seen[target-x], i]\n        seen[x] = i\n    return []\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "anagram",
+    "section": "Coding problems",
+    "title": "Group Anagrams",
+    "level": "Core",
+    "why": "Equivalent objects need a canonical key.",
+    "idea": "Sort each word to a signature and group by hash map.",
+    "example": "[eat,tea,tan,ate,nat,bat] → [[eat,tea,ate],[tan,nat],[bat]]",
+    "trap": "Fixed alphabet: use frequency tuple in O(k) per word; Unicode needs general keys.",
+    "question": "Group strings having the same character multiset; retain input order within groups.",
+    "answer": "Sort each word to a signature and group by hash map. Complexity: O(n k log k) time for max word length k; O(nk) space.",
+    "links": [
+      "hashmap"
+    ],
+    "complexity": "O(n k log k) time for max word length k; O(nk) space.",
+    "variant": "Fixed alphabet: use frequency tuple in O(k) per word; Unicode needs general keys.",
+    "function": "group_anagrams",
+    "cases": [
+      [
+        [
+          [
+            "eat",
+            "tea",
+            "tan",
+            "ate",
+            "nat",
+            "bat"
+          ]
+        ],
+        [
+          [
+            "eat",
+            "tea",
+            "ate"
+          ],
+          [
+            "tan",
+            "nat"
+          ],
+          [
+            "bat"
+          ]
+        ]
+      ],
+      [
+        [
+          []
+        ],
+        []
+      ]
+    ],
+    "language": "python",
+    "code": "def group_anagrams(words):\n    groups = defaultdict(list)\n    for w in words: groups[''.join(sorted(w))].append(w)\n    return list(groups.values())\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "longest-window",
+    "section": "Coding problems",
+    "title": "Longest unique substring",
+    "level": "Core",
+    "why": "Contiguous window with uniqueness invariant.",
+    "idea": "Track last seen position; advance left boundary beyond any repeated character in current window.",
+    "example": "abcabcbb → 3",
+    "trap": "At most K distinct: maintain counts and shrink while distinct count exceeds K.",
+    "question": "Find length of longest substring without repeated characters.",
+    "answer": "Track last seen position; advance left boundary beyond any repeated character in current window. Complexity: Expected O(n) time, O(min(n,alphabet)) space.",
+    "links": [
+      "window",
+      "hashmap"
+    ],
+    "complexity": "Expected O(n) time, O(min(n,alphabet)) space.",
+    "variant": "At most K distinct: maintain counts and shrink while distinct count exceeds K.",
+    "function": "longest_unique",
+    "cases": [
+      [
+        [
+          "abcabcbb"
+        ],
+        3
+      ],
+      [
+        [
+          "abba"
+        ],
+        2
+      ],
+      [
+        [
+          ""
+        ],
+        0
+      ]
+    ],
+    "language": "python",
+    "code": "def longest_unique(s):\n    last, left, best = {}, 0, 0\n    for right, ch in enumerate(s):\n        left = max(left, last.get(ch, -1)+1)\n        last[ch] = right\n        best = max(best, right-left+1)\n    return best\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "subarray-sum",
+    "section": "Coding problems",
+    "title": "Subarray Sum Equals K",
+    "level": "Core",
+    "why": "Exact sum with negatives defeats monotone shrinking.",
+    "idea": "Track frequency of prefix sums; add count of current prefix−k before inserting current. Seed prefix 0 once.",
+    "example": "[1,1,1], k=2 → 2",
+    "trap": "Nonnegative values allow other window counting methods; arbitrary negatives require prefix information.",
+    "question": "Count contiguous subarrays summing to k; integers may be negative.",
+    "answer": "Track frequency of prefix sums; add count of current prefix−k before inserting current. Seed prefix 0 once. Complexity: Expected O(n) time, O(n) space.",
+    "links": [
+      "arrays",
+      "hashmap",
+      "window"
+    ],
+    "complexity": "Expected O(n) time, O(n) space.",
+    "variant": "Nonnegative values allow other window counting methods; arbitrary negatives require prefix information.",
+    "function": "subarray_sum",
+    "cases": [
+      [
+        [
+          [
+            1,
+            1,
+            1
+          ],
+          2
+        ],
+        2
+      ],
+      [
+        [
+          [
+            1,
+            -1,
+            0
+          ],
+          0
+        ],
+        3
+      ],
+      [
+        [
+          [],
+          0
+        ],
+        0
+      ]
+    ],
+    "language": "python",
+    "code": "def subarray_sum(a, k):\n    counts, prefix, ans = {0:1}, 0, 0\n    for x in a:\n        prefix += x\n        ans += counts.get(prefix-k, 0)\n        counts[prefix] = counts.get(prefix,0)+1\n    return ans\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "product-except",
+    "section": "Coding problems",
+    "title": "Product Except Self",
+    "level": "Core",
+    "why": "Combine left and right aggregates.",
+    "idea": "Store left prefix products in output, multiply by running right suffix.",
+    "example": "[1,2,3,4] → [24,12,8,6]",
+    "trap": "Works with zeros; division-based solution fails there.",
+    "question": "Return product of all elements except each position, without division.",
+    "answer": "Store left prefix products in output, multiply by running right suffix. Complexity: O(n) time, O(1) extra space excluding output.",
+    "links": [
+      "arrays"
+    ],
+    "complexity": "O(n) time, O(1) extra space excluding output.",
+    "variant": "Works with zeros; division-based solution fails there.",
+    "function": "product_except",
+    "cases": [
+      [
+        [
+          [
+            1,
+            2,
+            3,
+            4
+          ]
+        ],
+        [
+          24,
+          12,
+          8,
+          6
+        ]
+      ],
+      [
+        [
+          [
+            0,
+            2,
+            0
+          ]
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      [
+        [
+          [
+            5
+          ]
+        ],
+        [
+          1
+        ]
+      ]
+    ],
+    "language": "python",
+    "code": "def product_except(a):\n    out, p = [1]*len(a), 1\n    for i,x in enumerate(a):\n        out[i] = p\n        p *= x\n    p = 1\n    for i in range(len(a)-1,-1,-1):\n        out[i] *= p\n        p *= a[i]\n    return out\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "three-sum",
+    "section": "Coding problems",
+    "title": "Three Sum",
+    "level": "Core",
+    "why": "Reduce one fixed value to sorted two-sum.",
+    "idea": "Sort, fix first value, scan remaining with two pointers; skip duplicates.",
+    "example": "[-1,0,1,2,-1,-4] → [[-1,-1,2],[-1,0,1]]",
+    "trap": "For closest sum, track minimum absolute error instead of exact equality.",
+    "question": "Return unique sorted triples whose sum is zero.",
+    "answer": "Sort, fix first value, scan remaining with two pointers; skip duplicates. Complexity: O(n²) time; O(n) auxiliary space here excluding output.",
+    "links": [
+      "pointers",
+      "hashmap"
+    ],
+    "complexity": "O(n²) time; O(n) auxiliary space here excluding output.",
+    "variant": "For closest sum, track minimum absolute error instead of exact equality.",
+    "function": "three_sum",
+    "cases": [
+      [
+        [
+          [
+            -1,
+            0,
+            1,
+            2,
+            -1,
+            -4
+          ]
+        ],
+        [
+          [
+            -1,
+            -1,
+            2
+          ],
+          [
+            -1,
+            0,
+            1
+          ]
+        ]
+      ],
+      [
+        [
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        [
+          [
+            0,
+            0,
+            0
+          ]
+        ]
+      ]
+    ],
+    "language": "python",
+    "code": "def three_sum(a):\n    a = sorted(a)\n    out = []\n    for i in range(len(a)-2):\n        if i and a[i] == a[i-1]: continue\n        l,r = i+1,len(a)-1\n        while l<r:\n            s = a[i]+a[l]+a[r]\n            if s<0: l+=1\n            elif s>0: r-=1\n            else:\n                out.append([a[i],a[l],a[r]])\n                l+=1; r-=1\n                while l<r and a[l]==a[l-1]: l+=1\n                while l<r and a[r]==a[r+1]: r-=1\n    return out\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "rain",
+    "section": "Coding problems",
+    "title": "Trapping Rain Water",
+    "level": "Advanced",
+    "why": "Each position bounded by smaller of maximum heights on each side.",
+    "idea": "Move pointer on side with smaller current boundary; update its running maximum and add difference.",
+    "example": "[0,1,0,2,1,0,1,3,2,1,2,1] → 6",
+    "trap": "Monotonic stack also works, computing basins when a right wall appears.",
+    "question": "Given nonnegative bar heights, compute trapped water.",
+    "answer": "Move pointer on side with smaller current boundary; update its running maximum and add difference. Complexity: O(n) time, O(1) space.",
+    "links": [
+      "pointers",
+      "stack"
+    ],
+    "complexity": "O(n) time, O(1) space.",
+    "variant": "Monotonic stack also works, computing basins when a right wall appears.",
+    "function": "trap",
+    "cases": [
+      [
+        [
+          [
+            0,
+            1,
+            0,
+            2,
+            1,
+            0,
+            1,
+            3,
+            2,
+            1,
+            2,
+            1
+          ]
+        ],
+        6
+      ],
+      [
+        [
+          [
+            4,
+            2,
+            0,
+            3,
+            2,
+            5
+          ]
+        ],
+        9
+      ],
+      [
+        [
+          []
+        ],
+        0
+      ]
+    ],
+    "language": "python",
+    "code": "def trap(a):\n    l,r, lm,rm,ans=0,len(a)-1,0,0,0\n    while l<=r:\n        if a[l]<=a[r]:\n            lm=max(lm,a[l]); ans+=lm-a[l]; l+=1\n        else:\n            rm=max(rm,a[r]); ans+=rm-a[r]; r-=1\n    return ans\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "lower-bound",
+    "section": "Coding problems",
+    "title": "First occurrence in sorted array",
+    "level": "Core",
+    "why": "Duplicates require finding boundary.",
+    "idea": "Binary search first value >= target; verify equality at resulting index.",
+    "example": "[1,2,2,4],2 → 1",
+    "trap": "Change predicate to > target to find upper boundary; subtract bounds for frequency.",
+    "question": "Return first index equal to target, or −1.",
+    "answer": "Binary search first value >= target; verify equality at resulting index. Complexity: O(log n) time, O(1) space.",
+    "links": [
+      "binary"
+    ],
+    "complexity": "O(log n) time, O(1) space.",
+    "variant": "Change predicate to > target to find upper boundary; subtract bounds for frequency.",
+    "function": "first_index",
+    "cases": [
+      [
+        [
+          [
+            1,
+            2,
+            2,
+            4
+          ],
+          2
+        ],
+        1
+      ],
+      [
+        [
+          [],
+          1
+        ],
+        -1
+      ],
+      [
+        [
+          [
+            1,
+            2
+          ],
+          3
+        ],
+        -1
+      ]
+    ],
+    "language": "python",
+    "code": "def first_index(a,x):\n    lo,hi=0,len(a)\n    while lo<hi:\n        mid=(lo+hi)//2\n        if a[mid]<x: lo=mid+1\n        else: hi=mid\n    return lo if lo<len(a) and a[lo]==x else -1\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "ship",
+    "section": "Coding problems",
+    "title": "Ship packages within D days",
+    "level": "Advanced",
+    "why": "Feasibility is monotone in capacity.",
+    "idea": "Search max(weight) through sum(weight); greedy fill each day until next item exceeds capacity.",
+    "example": "[1,2,3,4,5],3 → 6",
+    "trap": "Split array largest sum is same feasibility for positive weights; negatives break greedy.",
+    "question": "Minimum capacity to ship positive weights in order within d days; d>=1.",
+    "answer": "Search max(weight) through sum(weight); greedy fill each day until next item exceeds capacity. Complexity: O(n log(sum(weights))) time, O(1) space.",
+    "links": [
+      "binary",
+      "greedy"
+    ],
+    "complexity": "O(n log(sum(weights))) time, O(1) space.",
+    "variant": "Split array largest sum is same feasibility for positive weights; negatives break greedy.",
+    "function": "ship_capacity",
+    "cases": [
+      [
+        [
+          [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          3
+        ],
+        6
+      ],
+      [
+        [
+          [
+            3,
+            2,
+            2,
+            4,
+            1,
+            4
+          ],
+          3
+        ],
+        6
+      ],
+      [
+        [
+          [
+            7
+          ],
+          1
+        ],
+        7
+      ]
+    ],
+    "language": "python",
+    "code": "def ship_capacity(a,d):\n    lo,hi=max(a),sum(a)\n    while lo<hi:\n        cap=(lo+hi)//2\n        days,load=1,0\n        for x in a:\n            if load+x>cap: days+=1; load=0\n            load+=x\n        if days<=d: hi=cap\n        else: lo=cap+1\n    return lo\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "top-k",
+    "section": "Coding problems",
+    "title": "Top K frequent numbers",
+    "level": "Core",
+    "why": "Need best k groups, not all sorted values.",
+    "idea": "Count frequencies; choose k smallest under key (−count,value) with heap selection.",
+    "example": "[1,1,1,2,2,3],2 → [1,2]",
+    "trap": "If k approaches u, full sorting is fine; bucket frequencies can give linear selection.",
+    "question": "Return up to k distinct values ordered by descending frequency then ascending number.",
+    "answer": "Count frequencies; choose k smallest under key (−count,value) with heap selection. Complexity: O(n + u log(k+1)) typical heap bound, O(u+k) space.",
+    "links": [
+      "heap",
+      "hashmap"
+    ],
+    "complexity": "O(n + u log(k+1)) typical heap bound, O(u+k) space.",
+    "variant": "If k approaches u, full sorting is fine; bucket frequencies can give linear selection.",
+    "function": "top_k",
+    "cases": [
+      [
+        [
+          [
+            1,
+            1,
+            1,
+            2,
+            2,
+            3
+          ],
+          2
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      [
+        [
+          [
+            2,
+            1,
+            2,
+            1
+          ],
+          1
+        ],
+        [
+          1
+        ]
+      ],
+      [
+        [
+          [
+            1
+          ],
+          0
+        ],
+        []
+      ]
+    ],
+    "language": "python",
+    "code": "def top_k(a,k):\n    counts=Counter(a)\n    return nsmallest(k,counts,key=lambda x:(-counts[x],x))\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "kth",
+    "section": "Coding problems",
+    "title": "Kth largest element",
+    "level": "Core",
+    "why": "Order statistic, no need to sort all data.",
+    "idea": "Maintain min-heap of k largest values; replace root when new element exceeds it.",
+    "example": "[3,2,1,5,6,4],2 → 5",
+    "trap": "One offline array: randomized quickselect expected O(n), but worst-case quadratic.",
+    "question": "Return kth largest including duplicates; 1<=k<=n.",
+    "answer": "Maintain min-heap of k largest values; replace root when new element exceeds it. Complexity: O(n log(k+1)) time, O(k) space.",
+    "links": [
+      "heap",
+      "selection"
+    ],
+    "complexity": "O(n log(k+1)) time, O(k) space.",
+    "variant": "One offline array: randomized quickselect expected O(n), but worst-case quadratic.",
+    "function": "kth_largest",
+    "cases": [
+      [
+        [
+          [
+            3,
+            2,
+            1,
+            5,
+            6,
+            4
+          ],
+          2
+        ],
+        5
+      ],
+      [
+        [
+          [
+            2,
+            2,
+            1
+          ],
+          2
+        ],
+        2
+      ]
+    ],
+    "language": "python",
+    "code": "def kth_largest(a,k):\n    h=[]\n    for x in a:\n        if len(h)<k: heappush(h,x)\n        elif x>h[0]: heapreplace(h,x)\n    return h[0]\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "temperatures",
+    "section": "Coding problems",
+    "title": "Daily Temperatures",
+    "level": "Core",
+    "why": "Next greater element with distances.",
+    "idea": "Store indices in decreasing temperature stack; pop and resolve on warmer day.",
+    "example": "[73,74,75,71,69,72,76,73] → [1,1,4,2,1,1,0,0]",
+    "trap": "Next greater circular array: traverse twice and avoid adding duplicate unresolved indices.",
+    "question": "For each day, return days until strictly warmer temperature, or zero.",
+    "answer": "Store indices in decreasing temperature stack; pop and resolve on warmer day. Complexity: O(n) time, O(n) space.",
+    "links": [
+      "stack",
+      "amortized"
+    ],
+    "complexity": "O(n) time, O(n) space.",
+    "variant": "Next greater circular array: traverse twice and avoid adding duplicate unresolved indices.",
+    "function": "daily_temperatures",
+    "cases": [
+      [
+        [
+          [
+            73,
+            74,
+            75,
+            71,
+            69,
+            72,
+            76,
+            73
+          ]
+        ],
+        [
+          1,
+          1,
+          4,
+          2,
+          1,
+          1,
+          0,
+          0
+        ]
+      ],
+      [
+        [
+          [
+            1,
+            1
+          ]
+        ],
+        [
+          0,
+          0
+        ]
+      ]
+    ],
+    "language": "python",
+    "code": "def daily_temperatures(a):\n    st,out=[],[0]*len(a)\n    for i,x in enumerate(a):\n        while st and a[st[-1]]<x:\n            j=st.pop(); out[j]=i-j\n        st.append(i)\n    return out\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "histogram",
+    "section": "Coding problems",
+    "title": "Largest Rectangle in Histogram",
+    "level": "Advanced",
+    "why": "Each bar defines candidate minimum height between shorter neighbors.",
+    "idea": "Monotone stack of indices; on shorter bar pop heights, compute width to previous smaller bar; sentinel flushes.",
+    "example": "[2,1,5,6,2,3] → 10",
+    "trap": "Maximal rectangle in binary matrix: build row-wise histogram and apply per row.",
+    "question": "Find largest contiguous rectangle below nonnegative unit-width bars.",
+    "answer": "Monotone stack of indices; on shorter bar pop heights, compute width to previous smaller bar; sentinel flushes. Complexity: O(n) time, O(n) space.",
+    "links": [
+      "stack",
+      "amortized"
+    ],
+    "complexity": "O(n) time, O(n) space.",
+    "variant": "Maximal rectangle in binary matrix: build row-wise histogram and apply per row.",
+    "function": "largest_rectangle",
+    "cases": [
+      [
+        [
+          [
+            2,
+            1,
+            5,
+            6,
+            2,
+            3
+          ]
+        ],
+        10
+      ],
+      [
+        [
+          [
+            2,
+            2
+          ]
+        ],
+        4
+      ],
+      [
+        [
+          []
+        ],
+        0
+      ]
+    ],
+    "language": "python",
+    "code": "def largest_rectangle(a):\n    st,best=[],0\n    for i,h in enumerate(a+[0]):\n        while st and a[st[-1]]>h:\n            height=a[st.pop()]\n            left=st[-1] if st else -1\n            best=max(best,height*(i-left-1))\n        st.append(i)\n    return best\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "merge-intervals",
+    "section": "Coding problems",
+    "title": "Merge Intervals",
+    "level": "Core",
+    "why": "Sort makes overlapping intervals adjacent.",
+    "idea": "Sort by start; merge into last output if start <= previous end.",
+    "example": "[[1,3],[2,6],[8,10]] → [[1,6],[8,10]]",
+    "trap": "For half-open intervals, touching endpoints do not overlap (unless explicitly merging adjacency).",
+    "question": "Merge overlapping closed intervals, including touching endpoints.",
+    "answer": "Sort by start; merge into last output if start <= previous end. Complexity: O(n log n) time, O(n) space.",
+    "links": [
+      "intervals"
+    ],
+    "complexity": "O(n log n) time, O(n) space.",
+    "variant": "For half-open intervals, touching endpoints do not overlap (unless explicitly merging adjacency).",
+    "function": "merge_intervals",
+    "cases": [
+      [
+        [
+          [
+            [
+              1,
+              3
+            ],
+            [
+              2,
+              6
+            ],
+            [
+              8,
+              10
+            ]
+          ]
+        ],
+        [
+          [
+            1,
+            6
+          ],
+          [
+            8,
+            10
+          ]
+        ]
+      ],
+      [
+        [
+          [
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              4
+            ]
+          ]
+        ],
+        [
+          [
+            1,
+            4
+          ]
+        ]
+      ]
+    ],
+    "language": "python",
+    "code": "def merge_intervals(a):\n    out=[]\n    for s,e in sorted(a):\n        if out and s<=out[-1][1]: out[-1][1]=max(out[-1][1],e)\n        else: out.append([s,e])\n    return out\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "rooms",
+    "section": "Coding problems",
+    "title": "Meeting Rooms II",
+    "level": "Core",
+    "why": "Maximum simultaneous active intervals.",
+    "idea": "Sort starts; pop all ended meetings from min-heap; push current end, track largest heap.",
+    "example": "[[0,30],[5,10],[15,20]] → 2",
+    "trap": "Only peak count needed: sorted endpoints sweep avoids heap. To assign rooms, heap stores room IDs.",
+    "question": "Minimum rooms for positive-length half-open meeting intervals.",
+    "answer": "Sort starts; pop all ended meetings from min-heap; push current end, track largest heap. Complexity: O(n log n) time, O(n) space.",
+    "links": [
+      "intervals",
+      "heap"
+    ],
+    "complexity": "O(n log n) time, O(n) space.",
+    "variant": "Only peak count needed: sorted endpoints sweep avoids heap. To assign rooms, heap stores room IDs.",
+    "function": "meeting_rooms",
+    "cases": [
+      [
+        [
+          [
+            [
+              0,
+              30
+            ],
+            [
+              5,
+              10
+            ],
+            [
+              15,
+              20
+            ]
+          ]
+        ],
+        2
+      ],
+      [
+        [
+          [
+            [
+              0,
+              10
+            ],
+            [
+              10,
+              20
+            ]
+          ]
+        ],
+        1
+      ],
+      [
+        [
+          []
+        ],
+        0
+      ]
+    ],
+    "language": "python",
+    "code": "def meeting_rooms(a):\n    h,best=[],0\n    for s,e in sorted(a):\n        while h and h[0]<=s: heappop(h)\n        heappush(h,e); best=max(best,len(h))\n    return best\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "islands",
+    "section": "Coding problems",
+    "title": "Number of Islands",
+    "level": "Core",
+    "why": "Connected components on implicit graph.",
+    "idea": "Scan grid, BFS/DFS each unseen land component; mark visited on enqueue.",
+    "example": "[[1,1,0],[0,0,1]] → 2",
+    "trap": "Online land additions: union-find; arbitrary deletions need more advanced connectivity.",
+    "question": "Count 4-neighbor groups of 1 cells in a rectangular grid.",
+    "answer": "Scan grid, BFS/DFS each unseen land component; mark visited on enqueue. Complexity: O(mn) time and space.",
+    "links": [
+      "graph",
+      "union"
+    ],
+    "complexity": "O(mn) time and space.",
+    "variant": "Online land additions: union-find; arbitrary deletions need more advanced connectivity.",
+    "function": "islands",
+    "cases": [
+      [
+        [
+          [
+            [
+              1,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        ],
+        2
+      ],
+      [
+        [
+          [
+            [
+              0
+            ]
+          ]
+        ],
+        0
+      ],
+      [
+        [
+          []
+        ],
+        0
+      ]
+    ],
+    "language": "python",
+    "code": "def islands(grid):\n    if not grid or not grid[0]: return 0\n    m,n=len(grid),len(grid[0]); seen=set(); count=0\n    for r in range(m):\n        for c in range(n):\n            if grid[r][c]!=1 or (r,c) in seen: continue\n            count+=1; q=deque([(r,c)]); seen.add((r,c))\n            while q:\n                i,j=q.popleft()\n                for x,y in ((i+1,j),(i-1,j),(i,j+1),(i,j-1)):\n                    if 0<=x<m and 0<=y<n and grid[x][y]==1 and (x,y) not in seen:\n                        seen.add((x,y)); q.append((x,y))\n    return count\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "oranges",
+    "section": "Coding problems",
+    "title": "Rotting Oranges",
+    "level": "Core",
+    "why": "Simultaneous propagation from many sources.",
+    "idea": "Multi-source BFS seeded with all rotten cells; track minutes and count fresh cells.",
+    "example": "[[2,1,1],[1,1,0],[0,1,1]] → 4",
+    "trap": "Nearest exit from multiple starting points: same multi-source BFS pattern.",
+    "question": "Each minute rotten cells infect adjacent fresh cells; return time or −1 if impossible.",
+    "answer": "Multi-source BFS seeded with all rotten cells; track minutes and count fresh cells. Complexity: O(mn) time, O(mn) space.",
+    "links": [
+      "graph"
+    ],
+    "complexity": "O(mn) time, O(mn) space.",
+    "variant": "Nearest exit from multiple starting points: same multi-source BFS pattern.",
+    "function": "rotting",
+    "cases": [
+      [
+        [
+          [
+            [
+              2,
+              1,
+              1
+            ],
+            [
+              1,
+              1,
+              0
+            ],
+            [
+              0,
+              1,
+              1
+            ]
+          ]
+        ],
+        4
+      ],
+      [
+        [
+          [
+            [
+              2,
+              0,
+              1
+            ]
+          ]
+        ],
+        -1
+      ],
+      [
+        [
+          [
+            [
+              0
+            ]
+          ]
+        ],
+        0
+      ]
+    ],
+    "language": "python",
+    "code": "def rotting(grid):\n    if not grid or not grid[0]: return 0\n    a=[row[:] for row in grid]; m,n=len(a),len(a[0]); q=deque(); fresh=0\n    for i in range(m):\n        for j in range(n):\n            if a[i][j]==2: q.append((i,j,0))\n            elif a[i][j]==1: fresh+=1\n    t=0\n    while q:\n        i,j,t=q.popleft()\n        for x,y in ((i+1,j),(i-1,j),(i,j+1),(i,j-1)):\n            if 0<=x<m and 0<=y<n and a[x][y]==1:\n                a[x][y]=2; fresh-=1; q.append((x,y,t+1))\n    return -1 if fresh else t\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "course",
+    "section": "Coding problems",
+    "title": "Course Schedule",
+    "level": "Core",
+    "why": "Dependency graph must be acyclic.",
+    "idea": "Build prerequisite→course edges and indegrees; process zero-indegree queue; compare processed count with n.",
+    "example": "n=2, [[1,0]] → true",
+    "trap": "Return ordering by accumulating processed nodes; priority queue for smallest available ID.",
+    "question": "Can n courses be completed given pairs [course, prerequisite]?",
+    "answer": "Build prerequisite→course edges and indegrees; process zero-indegree queue; compare processed count with n. Complexity: O(V+E) time and space.",
+    "links": [
+      "topo",
+      "graph"
+    ],
+    "complexity": "O(V+E) time and space.",
+    "variant": "Return ordering by accumulating processed nodes; priority queue for smallest available ID.",
+    "function": "can_finish",
+    "cases": [
+      [
+        [
+          2,
+          [
+            [
+              1,
+              0
+            ]
+          ]
+        ],
+        true
+      ],
+      [
+        [
+          2,
+          [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ]
+        ],
+        false
+      ],
+      [
+        [
+          0,
+          []
+        ],
+        true
+      ]
+    ],
+    "language": "python",
+    "code": "def can_finish(n, pairs):\n    adj=[[] for _ in range(n)]; degree=[0]*n\n    for c,p in pairs: adj[p].append(c); degree[c]+=1\n    q=deque(i for i in range(n) if degree[i]==0); count=0\n    while q:\n        u=q.popleft(); count+=1\n        for v in adj[u]:\n            degree[v]-=1\n            if degree[v]==0: q.append(v)\n    return count==n\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "network-delay",
+    "section": "Coding problems",
+    "title": "Network Delay Time",
+    "level": "Advanced",
+    "why": "Different nonnegative edge weights.",
+    "idea": "Run Dijkstra with min-heap; discard stale queue entries; return maximum settled distance if all reachable.",
+    "example": "[[2,1,1],[2,3,1],[3,4,1]],4,2 → 2",
+    "trap": "Negative edges: Bellman-Ford; DAG with negative edges: topological relaxation.",
+    "question": "Find max shortest distance from source s to all n nodes (1..n) with nonnegative directed weights, or −1.",
+    "answer": "Run Dijkstra with min-heap; discard stale queue entries; return maximum settled distance if all reachable. Complexity: O((V+E) log(V+E)) time, O(V+E) space with lazy heap.",
+    "links": [
+      "shortest",
+      "heap"
+    ],
+    "complexity": "O((V+E) log(V+E)) time, O(V+E) space with lazy heap.",
+    "variant": "Negative edges: Bellman-Ford; DAG with negative edges: topological relaxation.",
+    "function": "network_delay",
+    "cases": [
+      [
+        [
+          [
+            [
+              2,
+              1,
+              1
+            ],
+            [
+              2,
+              3,
+              1
+            ],
+            [
+              3,
+              4,
+              1
+            ]
+          ],
+          4,
+          2
+        ],
+        2
+      ],
+      [
+        [
+          [],
+          2,
+          1
+        ],
+        -1
+      ]
+    ],
+    "language": "python",
+    "code": "def network_delay(edges,n,s):\n    adj=defaultdict(list)\n    for u,v,w in edges: adj[u].append((v,w))\n    dist={s:0}; h=[(0,s)]\n    while h:\n        d,u=heappop(h)\n        if d!=dist[u]: continue\n        for v,w in adj[u]:\n            nd=d+w\n            if nd<dist.get(v,float('inf')):\n                dist[v]=nd; heappush(h,(nd,v))\n    return max(dist.values()) if len(dist)==n else -1\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "components",
+    "section": "Coding problems",
+    "title": "Connected Components",
+    "level": "Core",
+    "why": "Connectivity merges incrementally.",
+    "idea": "Union by size with path compression; decrement component count only when roots differ.",
+    "example": "n=5, [[0,1],[1,2],[3,4]] → 2",
+    "trap": "Static graph BFS also O(V+E); Union-Find useful for online additions.",
+    "question": "Count components of n vertices, 0..n−1, from undirected edges.",
+    "answer": "Union by size with path compression; decrement component count only when roots differ. Complexity: O((V+E) α(V)) amortized time, O(V) space.",
+    "links": [
+      "union",
+      "graph"
+    ],
+    "complexity": "O((V+E) α(V)) amortized time, O(V) space.",
+    "variant": "Static graph BFS also O(V+E); Union-Find useful for online additions.",
+    "function": "components",
+    "cases": [
+      [
+        [
+          5,
+          [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              3,
+              4
+            ]
+          ]
+        ],
+        2
+      ],
+      [
+        [
+          3,
+          [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              1
+            ]
+          ]
+        ],
+        2
+      ]
+    ],
+    "language": "python",
+    "code": "def components(n,edges):\n    p=list(range(n)); size=[1]*n; count=n\n    def find(x):\n        while x!=p[x]: p[x]=p[p[x]]; x=p[x]\n        return x\n    for u,v in edges:\n        x,y=find(u),find(v)\n        if x==y: continue\n        if size[x]<size[y]: x,y=y,x\n        p[y]=x; size[x]+=size[y]; count-=1\n    return count\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "coin",
+    "section": "Coding problems",
+    "title": "Coin Change",
+    "level": "Core",
+    "why": "Overlapping subproblems; greedy fails for arbitrary denominations.",
+    "idea": "dp[0]=0; for each amount take min of 1+dp[amount−coin] over valid coins.",
+    "example": "[1,3,4],6 → 2",
+    "trap": "Counting combinations: use coin outer loop and sum counts instead of taking minimum.",
+    "question": "Minimum number of unlimited positive-value coins summing to amount, or −1.",
+    "answer": "dp[0]=0; for each amount take min of 1+dp[amount−coin] over valid coins. Complexity: O(amount * number of coins) time, O(amount) space.",
+    "links": [
+      "dp",
+      "greedy"
+    ],
+    "complexity": "O(amount * number of coins) time, O(amount) space.",
+    "variant": "Counting combinations: use coin outer loop and sum counts instead of taking minimum.",
+    "function": "coin_change",
+    "cases": [
+      [
+        [
+          [
+            1,
+            3,
+            4
+          ],
+          6
+        ],
+        2
+      ],
+      [
+        [
+          [
+            2
+          ],
+          3
+        ],
+        -1
+      ],
+      [
+        [
+          [
+            2
+          ],
+          0
+        ],
+        0
+      ]
+    ],
+    "language": "python",
+    "code": "def coin_change(coins,amount):\n    dp=[0]+[amount+1]*amount\n    for x in range(1,amount+1):\n        for c in coins:\n            if c<=x: dp[x]=min(dp[x],1+dp[x-c])\n    return dp[amount] if dp[amount]<=amount else -1\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "rob",
+    "section": "Coding problems",
+    "title": "House Robber",
+    "level": "Core",
+    "why": "Take or skip current position with overlapping states.",
+    "idea": "Track previous best and best two positions back; next=max(prev,prev2+x).",
+    "example": "[2,7,9,3,1] → 12",
+    "trap": "Circular houses: max of solve excluding first or excluding last, handle singleton separately.",
+    "question": "Maximum sum of nonnegative values with no adjacent selections.",
+    "answer": "Track previous best and best two positions back; next=max(prev,prev2+x). Complexity: O(n) time, O(1) space.",
+    "links": [
+      "dp"
+    ],
+    "complexity": "O(n) time, O(1) space.",
+    "variant": "Circular houses: max of solve excluding first or excluding last, handle singleton separately.",
+    "function": "rob",
+    "cases": [
+      [
+        [
+          [
+            2,
+            7,
+            9,
+            3,
+            1
+          ]
+        ],
+        12
+      ],
+      [
+        [
+          []
+        ],
+        0
+      ]
+    ],
+    "language": "python",
+    "code": "def rob(a):\n    prev2=prev=0\n    for x in a: prev2,prev=prev,max(prev,prev2+x)\n    return prev\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "lis",
+    "section": "Coding problems",
+    "title": "Longest Increasing Subsequence",
+    "level": "Advanced",
+    "why": "Maintain best attainable tail per subsequence length.",
+    "idea": "For each x replace first tail >= x or append if none. Tail array is not necessarily the actual subsequence.",
+    "example": "[10,9,2,5,3,7,101,18] → 4",
+    "trap": "Recover sequence with predecessor indices; nondecreasing uses upper bound.",
+    "question": "Length of strictly increasing subsequence (not necessarily contiguous).",
+    "answer": "For each x replace first tail >= x or append if none. Tail array is not necessarily the actual subsequence. Complexity: O(n log n) time, O(n) space.",
+    "links": [
+      "dp",
+      "binary"
+    ],
+    "complexity": "O(n log n) time, O(n) space.",
+    "variant": "Recover sequence with predecessor indices; nondecreasing uses upper bound.",
+    "function": "lis",
+    "cases": [
+      [
+        [
+          [
+            10,
+            9,
+            2,
+            5,
+            3,
+            7,
+            101,
+            18
+          ]
+        ],
+        4
+      ],
+      [
+        [
+          [
+            2,
+            2
+          ]
+        ],
+        1
+      ],
+      [
+        [
+          []
+        ],
+        0
+      ]
+    ],
+    "language": "python",
+    "code": "def lis(a):\n    tails=[]\n    for x in a:\n        i=bisect_left(tails,x)\n        if i==len(tails): tails.append(x)\n        else: tails[i]=x\n    return len(tails)\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "edit",
+    "section": "Coding problems",
+    "title": "Edit Distance",
+    "level": "Advanced",
+    "why": "Optimal alignment over prefix pairs.",
+    "idea": "dp[i][j] from deletion, insertion, substitution; equal chars use diagonal; base empty prefixes. Keep previous row.",
+    "example": "horse, ros → 3",
+    "trap": "Need actual edit script: store decisions or reconstruct from full table.",
+    "question": "Minimum insert/delete/replace operations between two strings, unit costs.",
+    "answer": "dp[i][j] from deletion, insertion, substitution; equal chars use diagonal; base empty prefixes. Keep previous row. Complexity: O(mn) time, O(n) space.",
+    "links": [
+      "dp"
+    ],
+    "complexity": "O(mn) time, O(n) space.",
+    "variant": "Need actual edit script: store decisions or reconstruct from full table.",
+    "function": "edit_distance",
+    "cases": [
+      [
+        [
+          "horse",
+          "ros"
+        ],
+        3
+      ],
+      [
+        [
+          "",
+          "abc"
+        ],
+        3
+      ],
+      [
+        [
+          "abc",
+          "abc"
+        ],
+        0
+      ]
+    ],
+    "language": "python",
+    "code": "def edit_distance(a,b):\n    prev=list(range(len(b)+1))\n    for i,x in enumerate(a,1):\n        cur=[i]\n        for j,y in enumerate(b,1):\n            cur.append(min(prev[j]+1,cur[-1]+1,prev[j-1]+(x!=y)))\n        prev=cur\n    return prev[-1]\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "subsets",
+    "section": "Coding problems",
+    "title": "Subsets",
+    "level": "Core",
+    "why": "Enumerate include/exclude decisions; output exponential.",
+    "idea": "DFS builds each prefix; append copy; recurse choosing later elements; sort output only to meet presentation convention.",
+    "example": "[1,2] → [[],[1],[1,2],[2]]",
+    "trap": "Duplicate input: sort and skip same-depth duplicate choices.",
+    "question": "Return all subsets of distinct elements in input order (outer result sorted lexicographically).",
+    "answer": "DFS builds each prefix; append copy; recurse choosing later elements; sort output only to meet presentation convention. Complexity: O(n² 2^n) upper bound including final lexicographic sort; output O(n 2^n).",
+    "links": [
+      "backtrack",
+      "bit"
+    ],
+    "complexity": "O(n² 2^n) upper bound including final lexicographic sort; output O(n 2^n).",
+    "variant": "Duplicate input: sort and skip same-depth duplicate choices.",
+    "function": "subsets",
+    "cases": [
+      [
+        [
+          [
+            1,
+            2
+          ]
+        ],
+        [
+          [],
+          [
+            1
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            2
+          ]
+        ]
+      ],
+      [
+        [
+          []
+        ],
+        [
+          []
+        ]
+      ]
+    ],
+    "language": "python",
+    "code": "def subsets(a):\n    out=[]\n    def dfs(i,path):\n        out.append(path[:])\n        for j in range(i,len(a)):\n            path.append(a[j]); dfs(j+1,path); path.pop()\n    dfs(0,[])\n    return sorted(out)\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "word-search",
+    "section": "Coding problems",
+    "title": "Word Search",
+    "level": "Advanced",
+    "why": "Constraint path exploration needs branch-local visited state.",
+    "idea": "DFS from candidate starts; mark visited along path, restore after branch; stop on complete word.",
+    "example": "[[A,B],[C,D]], ABD → true",
+    "trap": "Many words: build trie and prune by shared prefixes.",
+    "question": "Determine if word exists in rectangular character grid using 4-neighbor path without cell reuse.",
+    "answer": "DFS from candidate starts; mark visited along path, restore after branch; stop on complete word. Complexity: O(mn·4^L) upper bound, O(L) search space.",
+    "links": [
+      "backtrack",
+      "graph"
+    ],
+    "complexity": "O(mn·4^L) upper bound, O(L) search space.",
+    "variant": "Many words: build trie and prune by shared prefixes.",
+    "function": "word_search",
+    "cases": [
+      [
+        [
+          [
+            [
+              "A",
+              "B"
+            ],
+            [
+              "C",
+              "D"
+            ]
+          ],
+          "ABD"
+        ],
+        true
+      ],
+      [
+        [
+          [
+            [
+              "A",
+              "B"
+            ]
+          ],
+          "ABA"
+        ],
+        false
+      ],
+      [
+        [
+          [],
+          ""
+        ],
+        true
+      ]
+    ],
+    "language": "python",
+    "code": "def word_search(board,word):\n    if not word: return True\n    if not board or not board[0]: return False\n    m,n=len(board),len(board[0]); seen=set()\n    def dfs(i,j,k):\n        if k==len(word): return True\n        if not (0<=i<m and 0<=j<n) or (i,j) in seen or board[i][j]!=word[k]: return False\n        seen.add((i,j))\n        ok=any(dfs(x,y,k+1) for x,y in ((i+1,j),(i-1,j),(i,j+1),(i,j-1)))\n        seen.remove((i,j)); return ok\n    return any(dfs(i,j,0) for i in range(m) for j in range(n))\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "kmp",
+    "section": "Coding problems",
+    "title": "Substring search (KMP)",
+    "level": "Advanced",
+    "why": "Repeated prefix/suffix structure avoids rescanning text.",
+    "idea": "Build longest proper prefix-suffix array; on mismatch fall back through prefix lengths.",
+    "example": "ababcabc, abc → 2",
+    "trap": "Multiple patterns: Aho-Corasick trie with failure links.",
+    "question": "Return first index of pattern in text or −1; empty pattern → 0.",
+    "answer": "Build longest proper prefix-suffix array; on mismatch fall back through prefix lengths. Complexity: O(n+m) time, O(m) space.",
+    "links": [
+      "trie"
+    ],
+    "complexity": "O(n+m) time, O(m) space.",
+    "variant": "Multiple patterns: Aho-Corasick trie with failure links.",
+    "function": "kmp",
+    "cases": [
+      [
+        [
+          "ababcabc",
+          "abc"
+        ],
+        2
+      ],
+      [
+        [
+          "aaaaa",
+          "aaa"
+        ],
+        0
+      ],
+      [
+        [
+          "abc",
+          "d"
+        ],
+        -1
+      ],
+      [
+        [
+          "abc",
+          ""
+        ],
+        0
+      ]
+    ],
+    "language": "python",
+    "code": "def kmp(text,pattern):\n    if not pattern: return 0\n    lps=[0]*len(pattern); j=0\n    for i in range(1,len(pattern)):\n        while j and pattern[i]!=pattern[j]: j=lps[j-1]\n        if pattern[i]==pattern[j]: j+=1\n        lps[i]=j\n    j=0\n    for i,c in enumerate(text):\n        while j and c!=pattern[j]: j=lps[j-1]\n        if c==pattern[j]: j+=1\n        if j==len(pattern): return i-j+1\n    return -1\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "single",
+    "section": "Coding problems",
+    "title": "Single Number",
+    "level": "Core",
+    "why": "Pair cancellation, no extra collection needed.",
+    "idea": "XOR all numbers; identical pairs cancel; zero is identity.",
+    "example": "[4,1,2,1,2] → 4",
+    "trap": "If values occur three times, use bit counts modulo 3 with defined integer width.",
+    "question": "Every integer appears twice except one; return singleton.",
+    "answer": "XOR all numbers; identical pairs cancel; zero is identity. Complexity: O(n) time, O(1) space.",
+    "links": [
+      "bit"
+    ],
+    "complexity": "O(n) time, O(1) space.",
+    "variant": "If values occur three times, use bit counts modulo 3 with defined integer width.",
+    "function": "single_number",
+    "cases": [
+      [
+        [
+          [
+            4,
+            1,
+            2,
+            1,
+            2
+          ]
+        ],
+        4
+      ],
+      [
+        [
+          [
+            -3,
+            2,
+            2
+          ]
+        ],
+        -3
+      ]
+    ],
+    "language": "python",
+    "code": "def single_number(a):\n    x=0\n    for v in a: x^=v\n    return x\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "palindrome",
+    "section": "Coding problems",
+    "title": "Longest Palindromic Substring",
+    "level": "Core",
+    "why": "Symmetry around character or gap.",
+    "idea": "Expand around every odd and even center; track longest span.",
+    "example": "babad → bab",
+    "trap": "Manacher algorithm gives O(n) when input scale warrants complexity.",
+    "question": "Return longest contiguous palindrome; choose first if tie.",
+    "answer": "Expand around every odd and even center; track longest span. Complexity: O(n²) time, O(1) auxiliary space excluding output.",
+    "links": [
+      "pointers",
+      "dp"
+    ],
+    "complexity": "O(n²) time, O(1) auxiliary space excluding output.",
+    "variant": "Manacher algorithm gives O(n) when input scale warrants complexity.",
+    "function": "palindrome",
+    "cases": [
+      [
+        [
+          "babad"
+        ],
+        "bab"
+      ],
+      [
+        [
+          "cbbd"
+        ],
+        "bb"
+      ],
+      [
+        [
+          ""
+        ],
+        ""
+      ]
+    ],
+    "language": "python",
+    "code": "def palindrome(s):\n    start,end=0,0\n    for i in range(len(s)):\n        for l,r in ((i,i),(i,i+1)):\n            while l>=0 and r<len(s) and s[l]==s[r]: l-=1; r+=1\n            if r-l-1>end-start: start,end=l+1,r\n    return s[start:end]\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "jump",
+    "section": "Coding problems",
+    "title": "Jump Game",
+    "level": "Core",
+    "why": "Reachable prefix only grows.",
+    "idea": "Track furthest reachable index; fail if current exceeds it; extend with i+a[i].",
+    "example": "[2,3,1,1,4] → true",
+    "trap": "Minimum jumps: greedy level expansion or BFS-like boundaries.",
+    "question": "Each nonnegative value is max forward jump; can you reach last index? Empty input false.",
+    "answer": "Track furthest reachable index; fail if current exceeds it; extend with i+a[i]. Complexity: O(n) time, O(1) space.",
+    "links": [
+      "greedy"
+    ],
+    "complexity": "O(n) time, O(1) space.",
+    "variant": "Minimum jumps: greedy level expansion or BFS-like boundaries.",
+    "function": "can_jump",
+    "cases": [
+      [
+        [
+          [
+            2,
+            3,
+            1,
+            1,
+            4
+          ]
+        ],
+        true
+      ],
+      [
+        [
+          [
+            3,
+            2,
+            1,
+            0,
+            4
+          ]
+        ],
+        false
+      ],
+      [
+        [
+          []
+        ],
+        false
+      ]
+    ],
+    "language": "python",
+    "code": "def can_jump(a):\n    if not a: return False\n    reach=0\n    for i,x in enumerate(a):\n        if i>reach: return False\n        reach=max(reach,i+x)\n    return True\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "max-subarray",
+    "section": "Coding problems",
+    "title": "Maximum Subarray",
+    "level": "Core",
+    "why": "Best subarray ending here either extends or starts new.",
+    "idea": "Kadane recurrence ending=max(x,ending+x); best=max(best,ending).",
+    "example": "[-2,1,-3,4,-1,2,1,-5,4] → 6",
+    "trap": "Circular maximum: compare ordinary best and total−minimum subarray, handle all negative.",
+    "question": "Return maximum sum of nonempty contiguous subarray; input nonempty.",
+    "answer": "Kadane recurrence ending=max(x,ending+x); best=max(best,ending). Complexity: O(n) time, O(1) space.",
+    "links": [
+      "dp",
+      "arrays"
+    ],
+    "complexity": "O(n) time, O(1) space.",
+    "variant": "Circular maximum: compare ordinary best and total−minimum subarray, handle all negative.",
+    "function": "max_subarray",
+    "cases": [
+      [
+        [
+          [
+            -2,
+            1,
+            -3,
+            4,
+            -1,
+            2,
+            1,
+            -5,
+            4
+          ]
+        ],
+        6
+      ],
+      [
+        [
+          [
+            -3,
+            -1
+          ]
+        ],
+        -1
+      ]
+    ],
+    "language": "python",
+    "code": "def max_subarray(a):\n    best=ending=a[0]\n    for x in a[1:]: ending=max(x,ending+x); best=max(best,ending)\n    return best\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "valid-parens",
+    "section": "Coding problems",
+    "title": "Valid Parentheses",
+    "level": "Core",
+    "why": "Latest opening must close first.",
+    "idea": "Push opening brackets; each closing must match stack top; stack empty at end.",
+    "example": "([{}]) → true",
+    "trap": "Longest valid parentheses requires indices or DP; simple validity stack is insufficient.",
+    "question": "Check nesting of bracket-only string with (),[],{}.",
+    "answer": "Push opening brackets; each closing must match stack top; stack empty at end. Complexity: O(n) time, O(n) space.",
+    "links": [
+      "stack"
+    ],
+    "complexity": "O(n) time, O(n) space.",
+    "variant": "Longest valid parentheses requires indices or DP; simple validity stack is insufficient.",
+    "function": "valid_parens",
+    "cases": [
+      [
+        [
+          "([{}])"
+        ],
+        true
+      ],
+      [
+        [
+          "([)]"
+        ],
+        false
+      ],
+      [
+        [
+          ""
+        ],
+        true
+      ]
+    ],
+    "language": "python",
+    "code": "def valid_parens(s):\n    st=[]; match={')':'(',']':'[','}':'{'}\n    for c in s:\n        if c in match:\n            if not st or st.pop()!=match[c]: return False\n        else: st.append(c)\n    return not st\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "tree-level",
+    "section": "Coding problems",
+    "title": "Binary tree level order",
+    "level": "Core",
+    "why": "Need breadth-first traversal.",
+    "idea": "BFS queue; capture current queue size per level.",
+    "example": "[1,[2,null,null],[3,null,null]] → [[1],[2,3]]",
+    "trap": "Zigzag traversal: reverse alternate level output, not necessarily queue order.",
+    "question": "Return node values grouped by depth. Tree format [value,left,right], null for empty.",
+    "answer": "BFS queue; capture current queue size per level. Complexity: O(n) time, O(w) auxiliary space for max width excluding output.",
+    "links": [
+      "trees",
+      "graph"
+    ],
+    "complexity": "O(n) time, O(w) auxiliary space for max width excluding output.",
+    "variant": "Zigzag traversal: reverse alternate level output, not necessarily queue order.",
+    "function": "tree_levels",
+    "cases": [
+      [
+        [
+          [
+            1,
+            [
+              2,
+              null,
+              null
+            ],
+            [
+              3,
+              null,
+              null
+            ]
+          ]
+        ],
+        [
+          [
+            1
+          ],
+          [
+            2,
+            3
+          ]
+        ]
+      ],
+      [
+        [
+          null
+        ],
+        []
+      ]
+    ],
+    "language": "python",
+    "code": "def tree_levels(root):\n    # Node representation: [value, left, right], None for absent children.\n    if root is None: return []\n    q=deque([root]); out=[]\n    while q:\n        level=[]\n        for _ in range(len(q)):\n            value,left,right=q.popleft(); level.append(value)\n            if left is not None: q.append(left)\n            if right is not None: q.append(right)\n        out.append(level)\n    return out\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "bst-check",
+    "section": "Coding problems",
+    "title": "Validate binary search tree",
+    "level": "Core",
+    "why": "Ancestor constraints matter.",
+    "idea": "Pass open bounds down recursively; each node must satisfy both.",
+    "example": "[5,[1,null,null],[7,[4,null,null],null]] → false",
+    "trap": "Inorder traversal must be strictly increasing; iterative approach avoids recursion depth.",
+    "question": "Check strict BST ordering globally. Tree format [value,left,right], null for empty.",
+    "answer": "Pass open bounds down recursively; each node must satisfy both. Complexity: O(n) time, O(h) stack.",
+    "links": [
+      "trees"
+    ],
+    "complexity": "O(n) time, O(h) stack.",
+    "variant": "Inorder traversal must be strictly increasing; iterative approach avoids recursion depth.",
+    "function": "valid_bst",
+    "cases": [
+      [
+        [
+          [
+            5,
+            [
+              1,
+              null,
+              null
+            ],
+            [
+              7,
+              [
+                4,
+                null,
+                null
+              ],
+              null
+            ]
+          ]
+        ],
+        false
+      ],
+      [
+        [
+          [
+            2,
+            [
+              1,
+              null,
+              null
+            ],
+            [
+              3,
+              null,
+              null
+            ]
+          ]
+        ],
+        true
+      ],
+      [
+        [
+          null
+        ],
+        true
+      ]
+    ],
+    "language": "python",
+    "code": "def valid_bst(root):\n    # Node representation: [value, left, right], None for absent children.\n    def visit(node,low,high):\n        if node is None: return True\n        x,l,r=node\n        return low<x<high and visit(l,low,x) and visit(r,x,high)\n    return visit(root,float('-inf'),float('inf'))\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "diameter",
+    "section": "Coding problems",
+    "title": "Diameter of binary tree",
+    "level": "Core",
+    "why": "Best path may not include root.",
+    "idea": "Postorder returns height; update global maximum left height+right height at each node.",
+    "example": "[1,[2,[4,null,null],null],[3,null,null]] → 3",
+    "trap": "Maximum path sum returns best downward gain, global answer combines positive gains.",
+    "question": "Maximum number of edges on any path in tree [value,left,right].",
+    "answer": "Postorder returns height; update global maximum left height+right height at each node. Complexity: O(n) time, O(h) stack.",
+    "links": [
+      "trees",
+      "dp"
+    ],
+    "complexity": "O(n) time, O(h) stack.",
+    "variant": "Maximum path sum returns best downward gain, global answer combines positive gains.",
+    "function": "tree_diameter",
+    "cases": [
+      [
+        [
+          [
+            1,
+            [
+              2,
+              [
+                4,
+                null,
+                null
+              ],
+              null
+            ],
+            [
+              3,
+              null,
+              null
+            ]
+          ]
+        ],
+        3
+      ],
+      [
+        [
+          null
+        ],
+        0
+      ]
+    ],
+    "language": "python",
+    "code": "def tree_diameter(root):\n    best=0\n    def height(node):\n        nonlocal best\n        if node is None: return 0\n        _,l,r=node; a,b=height(l),height(r)\n        best=max(best,a+b)\n        return 1+max(a,b)\n    height(root); return best\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "reverse-linked",
+    "section": "Coding problems",
+    "title": "Reverse singly linked list",
+    "level": "Core",
+    "why": "Need preserve next pointer before rewiring.",
+    "idea": "Track prev/current/next, reverse current pointer, advance.",
+    "example": "[1,2,3] → [3,2,1]",
+    "trap": "Reverse sublist or k-group: isolate segment boundaries before rewiring.",
+    "question": "Reverse actual links; adapter receives and returns node values for testing.",
+    "answer": "Track prev/current/next, reverse current pointer, advance. Complexity: O(n) time, O(1) auxiliary space for reversal; test adapter O(n).",
+    "links": [
+      "linked"
+    ],
+    "complexity": "O(n) time, O(1) auxiliary space for reversal; test adapter O(n).",
+    "variant": "Reverse sublist or k-group: isolate segment boundaries before rewiring.",
+    "function": "reverse_list",
+    "cases": [
+      [
+        [
+          [
+            1,
+            2,
+            3
+          ]
+        ],
+        [
+          3,
+          2,
+          1
+        ]
+      ],
+      [
+        [
+          []
+        ],
+        []
+      ]
+    ],
+    "language": "python",
+    "code": "def reverse_list(values):\n    # Adapter constructs actual singly linked nodes for a JSON-friendly test.\n    class Node:\n        def __init__(self,val,next=None): self.val,self.next=val,next\n    head=None\n    for x in reversed(values): head=Node(x,head)\n    prev=None; cur=head\n    while cur:\n        nxt=cur.next; cur.next=prev; prev=cur; cur=nxt\n    out=[]\n    while prev: out.append(prev.val); prev=prev.next\n    return out\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "cycle-linked",
+    "section": "Coding problems",
+    "title": "Linked list cycle",
+    "level": "Core",
+    "why": "Different pointer speeds reveal cycle.",
+    "idea": "Floyd slow one step, fast two; meet iff cycle.",
+    "example": "[3,2,0,-4], pos=1 → true",
+    "trap": "To find cycle entry, reset one pointer to head after meeting; advance both one step.",
+    "question": "Detect cycle; test adapter links tail to index pos, or -1 for no cycle.",
+    "answer": "Floyd slow one step, fast two; meet iff cycle. Complexity: O(n) time, O(1) algorithm auxiliary space; adapter O(n).",
+    "links": [
+      "linked",
+      "pointers"
+    ],
+    "complexity": "O(n) time, O(1) algorithm auxiliary space; adapter O(n).",
+    "variant": "To find cycle entry, reset one pointer to head after meeting; advance both one step.",
+    "function": "cycle_list",
+    "cases": [
+      [
+        [
+          [
+            3,
+            2,
+            0,
+            -4
+          ],
+          1
+        ],
+        true
+      ],
+      [
+        [
+          [
+            1
+          ],
+          -1
+        ],
+        false
+      ],
+      [
+        [
+          [
+            1
+          ],
+          0
+        ],
+        true
+      ]
+    ],
+    "language": "python",
+    "code": "def cycle_list(values,pos):\n    # Build linked nodes; pos=-1 means no cycle, otherwise tail points to pos.\n    class Node:\n        def __init__(self,val): self.val,self.next=val,None\n    nodes=[Node(x) for x in values]\n    for a,b in zip(nodes,nodes[1:]): a.next=b\n    if nodes and pos>=0: nodes[-1].next=nodes[pos]\n    slow=fast=nodes[0] if nodes else None\n    while fast and fast.next:\n        slow=slow.next; fast=fast.next.next\n        if slow is fast: return True\n    return False\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "stream-median",
+    "section": "Coding problems",
+    "title": "Median from data stream",
+    "level": "Advanced",
+    "why": "Two balanced halves with efficient boundary access.",
+    "idea": "Use max heap lower and min heap upper; rebalance after each insertion.",
+    "example": "[2,1,5,4] → [2,1.5,2,3]",
+    "trap": "Sliding median requires deletion and stale-entry handling.",
+    "question": "Return median after every insertion.",
+    "answer": "Use max heap lower and min heap upper; rebalance after each insertion. Complexity: O(log n) insertion, O(1) median, O(n) state.",
+    "links": [
+      "median",
+      "heap"
+    ],
+    "complexity": "O(log n) insertion, O(1) median, O(n) state.",
+    "variant": "Sliding median requires deletion and stale-entry handling.",
+    "function": "stream_medians",
+    "cases": [
+      [
+        [
+          [
+            2,
+            1,
+            5,
+            4
+          ]
+        ],
+        [
+          2,
+          1.5,
+          2,
+          3
+        ]
+      ],
+      [
+        [
+          []
+        ],
+        []
+      ]
+    ],
+    "language": "python",
+    "code": "def stream_medians(values):\n    low=[]; high=[]; out=[]\n    for x in values:\n        heappush(low,-x); heappush(high,-heappop(low))\n        if len(high)>len(low): heappush(low,-heappop(high))\n        out.append(-low[0] if len(low)>len(high) else (-low[0]+high[0])/2)\n    return out\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "lru-problem",
+    "section": "Coding problems",
+    "title": "LRU cache",
+    "level": "Advanced",
+    "why": "Need O(1) lookup and recency update.",
+    "idea": "Use hash map plus doubly linked list; Python OrderedDict provides both.",
+    "example": "cap=2, put a=1, put b=2, get a, put c=3, get b → [1,-1]",
+    "trap": "LFU requires frequency buckets and tie-breaking recency; concurrency needs synchronization.",
+    "question": "Process get/put trace; return get results, miss -1; nonnegative capacity.",
+    "answer": "Use hash map plus doubly linked list; Python OrderedDict provides both. Complexity: Expected O(1) per op, O(capacity) state excluding output.",
+    "links": [
+      "linked",
+      "hashmap",
+      "cache"
+    ],
+    "complexity": "Expected O(1) per op, O(capacity) state excluding output.",
+    "variant": "LFU requires frequency buckets and tie-breaking recency; concurrency needs synchronization.",
+    "function": "lru_trace",
+    "cases": [
+      [
+        [
+          2,
+          [
+            [
+              "put",
+              "a",
+              1
+            ],
+            [
+              "put",
+              "b",
+              2
+            ],
+            [
+              "get",
+              "a"
+            ],
+            [
+              "put",
+              "c",
+              3
+            ],
+            [
+              "get",
+              "b"
+            ]
+          ]
+        ],
+        [
+          1,
+          -1
+        ]
+      ],
+      [
+        [
+          0,
+          [
+            [
+              "put",
+              "x",
+              1
+            ],
+            [
+              "get",
+              "x"
+            ]
+          ]
+        ],
+        [
+          -1
+        ]
+      ]
+    ],
+    "language": "python",
+    "code": "def lru_trace(capacity,operations):\n    # OrderedDict combines hashing and linked order; only get results returned.\n    from collections import OrderedDict\n    cache=OrderedDict(); out=[]\n    for op,k,*rest in operations:\n        if op=='get':\n            if k not in cache: out.append(-1)\n            else: cache.move_to_end(k); out.append(cache[k])\n        else:\n            cache[k]=rest[0]; cache.move_to_end(k)\n            if len(cache)>capacity: cache.popitem(last=False)\n    return out\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  },
+  {
+    "id": "mst-problem",
+    "section": "Coding problems",
+    "title": "Minimum spanning tree",
+    "level": "Advanced",
+    "why": "Need global connectivity at minimum total edge weight.",
+    "idea": "Kruskal sorts edges; union endpoints only if different components. Cut property proves greedy choice.",
+    "example": "n=3, [[0,1,1],[1,2,2],[0,2,9]] → 3",
+    "trap": "Prim uses frontier heap; shortest path tree is a different objective.",
+    "question": "Return minimum cost to connect all n nodes with undirected weighted edges, null if disconnected.",
+    "answer": "Kruskal sorts edges; union endpoints only if different components. Cut property proves greedy choice. Complexity: O(E log E + V) time, O(V+E) space here.",
+    "links": [
+      "union",
+      "greedy",
+      "graph"
+    ],
+    "complexity": "O(E log E + V) time, O(V+E) space here.",
+    "variant": "Prim uses frontier heap; shortest path tree is a different objective.",
+    "function": "mst",
+    "cases": [
+      [
+        [
+          3,
+          [
+            [
+              0,
+              1,
+              1
+            ],
+            [
+              1,
+              2,
+              2
+            ],
+            [
+              0,
+              2,
+              9
+            ]
+          ]
+        ],
+        3
+      ],
+      [
+        [
+          3,
+          [
+            [
+              0,
+              1,
+              1
+            ]
+          ]
+        ],
+        null
+      ]
+    ],
+    "language": "python",
+    "code": "def mst(n,edges):\n    p=list(range(n)); size=[1]*n; total=0; used=0\n    def root(x):\n        while x!=p[x]: p[x]=p[p[x]]; x=p[x]\n        return x\n    for u,v,w in sorted(edges,key=lambda e:e[2]):\n        x,y=root(u),root(v)\n        if x==y: continue\n        if size[x]<size[y]: x,y=y,x\n        p[y]=x; size[x]+=size[y]; used+=1; total+=w\n    return total if used==max(0,n-1) else None\n",
+    "imports": "from collections import Counter, defaultdict, deque\nfrom heapq import heappush, heappop, heapreplace, nsmallest\nfrom bisect import bisect_left"
+  }
+]
