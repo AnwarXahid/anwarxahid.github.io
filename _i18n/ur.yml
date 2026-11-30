@@ -13,7 +13,6 @@ ui:
   nav.projects: "پروجیکٹس"
   nav.lab: "Unsupervised Lab"
   nav.labShort: "لیب"
-  nav.engineering: "انجینئرنگ"
   nav.contact: "رابطہ"
   nav.publications: "اشاعتیں"
   nav.experience: "تجربہ"
@@ -190,6 +189,8 @@ ui:
   lab.hint.prompt: "بہتر AI پرامپٹس کے لیے براؤزر ایکسٹینشن (انگریزی میں)"
   lab.hint.carry: "دوستوں کا مینار بنائیں، پلوں سے بچیں (انگریزی میں)"
   lab.hint.save: "گرتے دوستوں کو پکڑیں (انگریزی میں)"
+  lab.hint.recap: "انجینئرنگ کے اہم نظریات، مختصر اور یاد رہنے کے قابل (انگریزی میں)"
+  lab.group.learn: "سیکھیں"
   lab.category.games: "گیمز"
   lab.compare.title: "Text Compare"
 

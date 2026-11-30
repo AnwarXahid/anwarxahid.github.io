@@ -12,7 +12,6 @@ ui:
   nav.projects: "المشاريع"
   nav.lab: "Unsupervised Lab"
   nav.labShort: "المختبر"
-  nav.engineering: "الهندسة"
   nav.contact: "تواصل"
   nav.publications: "المنشورات"
   nav.experience: "الخبرات"
@@ -189,6 +188,8 @@ ui:
   lab.hint.prompt: "إضافة للمتصفح تحسّن أوامرك للذكاء الاصطناعي (بالإنجليزية)"
   lab.hint.carry: "كدّس أصدقاءك وتفادَ الجسور (بالإنجليزية)"
   lab.hint.save: "التقط أصدقاءك وهم يسقطون (بالإنجليزية)"
+  lab.hint.recap: "أهم نظريات هندسة البرمجيات، بإيجاز يبقى في الذاكرة (بالإنجليزية)"
+  lab.group.learn: "تعلّم"
   lab.category.games: "الألعاب"
   lab.compare.title: "Text Compare"
 

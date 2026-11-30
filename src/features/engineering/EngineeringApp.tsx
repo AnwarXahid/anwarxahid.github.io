@@ -1,107 +1,604 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, BookOpenText, Boxes, Brain, CalendarCheck, Check, CodeXml,
+  Database, Flame, GitBranch, House, Layers, Library, Menu, Moon, Network, NotebookPen, Rocket, Route,
+  Search, Sun, Table2, Target, Users, Wrench, X,
+} from 'lucide-react';
+import { dayKey, enroll, formatGap, gapDays, isDue, schedule, statusFor, streak, type Card, type Rating } from './srs';
+import type { Handbook } from './handbook';
 import './engineering.css';
 
 type Item = {
-  id:string; section:string; title:string; level:string; why:string; idea:string; example?:string; trap?:string;
-  question:string; answer:string; links:string[]; diagram?:string; complexity?:string; variant?:string;
-  function?:string; cases?:unknown[]; language?:string; code?:string; imports?:string;
-  requirements?:string; scale?:string; architecture?:string; flow?:string; failures?:string; expected?:unknown;
+  id: string; section: string; title: string; level: string; why: string; idea: string; example?: string; trap?: string;
+  question: string; answer: string; links: string[]; diagram?: string; complexity?: string; variant?: string;
+  function?: string; cases?: unknown[]; language?: string; code?: string; imports?: string;
+  requirements?: string; scale?: string; architecture?: string; flow?: string; failures?: string; expected?: unknown;
 };
-type Library = { version:string; sections:string[]; items:Item[]; paths:{title:string;ids:string[]}[]; references:{title:string;url:string}[] };
-type State = { progress:Record<string,string>; bookmarks:string[]; notes:Record<string,string>; last:string };
-const STORE='engineering-field-guide-v1';
-const nav=[
-  {label:'Overview',icon:'✳',filter:'overview'},
-  {label:'System design',icon:'⌘',filter:'System design'},
-  {label:'Architecture cases',icon:'⌂',filter:'Design cases'},
-  {label:'Algorithms',icon:'⌁',filter:'algorithms'},
-  {label:'Data structures',icon:'▤',filter:'data-structures'},
-  {label:'Databases',icon:'◉',filter:'Databases'},
-  {label:'Coding problems',icon:'⌨',filter:'Coding problems'},
-  {label:'SQL practice',icon:'▧',filter:'SQL practice'},
-  {label:'Interview prep',icon:'↗',filter:'interview'},
-  {label:'Coding & engineering',icon:'⚙',filter:'Coding & engineering'},
-  {label:'Saved & review',icon:'☆',filter:'saved'},
+type Library = { version: string; sections: string[]; items: Item[]; paths: { title: string; ids: string[] }[]; references: { title: string; url: string }[] };
+type State = {
+  progress: Record<string, string>; bookmarks: string[]; notes: Record<string, string>; last: string;
+  srs: Record<string, Card>; log: Record<string, number>;
+};
+type Route = { view: 'home' } | { view: 'review' } | { view: 'handbook' } | { view: 'saved' } | { view: 'topic'; key: string } | { view: 'lesson'; id: string };
+type Topic = { key: string; label: string; blurb: string; icon: ReactNode; group: 'Theory' | 'Practice'; match: (item: Item) => boolean };
+
+const STORE = 'engineering-field-guide-v1';
+const THEME = 'engineering-theme';
+const STATUSES = ['Not started', 'Learning', 'Review', 'Mastered'] as const;
+const STRUCTURES = new Set(['arrays', 'hashmap', 'heap', 'stack', 'graph', 'union', 'bloom', 'btree', 'lsm', 'trie']);
+const empty: State = { progress: {}, bookmarks: [], notes: {}, last: '', srs: {}, log: {} };
+const bySection = (section: string) => (item: Item) => item.section === section;
+
+const TOPICS: Topic[] = [
+  { key: 'system-design', label: 'System design', group: 'Theory', icon: <Network />, match: bySection('System design'), blurb: 'Scale, reliability and the trade-offs behind dependable services.' },
+  { key: 'databases', label: 'Databases', group: 'Theory', icon: <Database />, match: bySection('Databases'), blurb: 'Indexes, transactions, isolation, replication and storage engines.' },
+  { key: 'algorithms', label: 'Algorithms', group: 'Theory', icon: <GitBranch />, match: bySection('Algorithms'), blurb: 'Patterns you learn to recognise once and reuse for years.' },
+  { key: 'data-structures', label: 'Data structures', group: 'Theory', icon: <Boxes />, match: (i) => STRUCTURES.has(i.id), blurb: 'Picking the right shape for your data, and why it matters.' },
+  { key: 'engineering', label: 'Engineering practice', group: 'Theory', icon: <Wrench />, match: bySection('Coding & engineering'), blurb: 'Testing, performance, concurrency, debugging and operations.' },
+  { key: 'coding', label: 'Coding problems', group: 'Practice', icon: <CodeXml />, match: bySection('Coding problems'), blurb: 'Try each one first, then reveal a hint, the approach and the code.' },
+  { key: 'design-cases', label: 'Design cases', group: 'Practice', icon: <Layers />, match: bySection('Design cases'), blurb: 'Sketch the system yourself, then compare architecture and failure modes.' },
+  { key: 'sql', label: 'SQL practice', group: 'Practice', icon: <Table2 />, match: bySection('SQL practice'), blurb: 'Write the query, then check edge cases and the expected result.' },
+  { key: 'behavioral', label: 'Behavioral & leadership', group: 'Practice', icon: <Users />, match: bySection('Behavioral & leadership'), blurb: 'Honest, structured stories about ownership, conflict and judgment.' },
+  { key: 'projects', label: 'Portfolio projects', group: 'Practice', icon: <Rocket />, match: bySection('Portfolio projects'), blurb: 'Build things that prove the theory, with measurable results.' },
 ];
-const structureIds=new Set(['arrays','hashmap','heap','stack','graph','union','bloom','btree','lsm','trie']);
-const empty:State={progress:{},bookmarks:[],notes:{},last:''};
+const topicByKey = new Map(TOPICS.map((t) => [t.key, t]));
+// Section topics come first so an item's "home" topic is its own section, not the data-structures view.
+const homeTopic = (item: Item) => TOPICS.find((t) => t.key !== 'data-structures' && t.match(item)) ?? TOPICS[0];
+const kindOf = (item: Item) => (item.language === 'python' ? 'code' : item.language === 'sql' ? 'sql' : item.section === 'Design cases' ? 'case' : 'concept');
 
-export default function EngineeringApp({data}:{data:Library}) {
-  const [state,setState]=useState<State>(empty),[loaded,setLoaded]=useState(false),[section,setSection]=useState('overview');
-  const [query,setQuery]=useState(''),[level,setLevel]=useState('All levels'),[status,setStatus]=useState('All progress');
-  const [selected,setSelected]=useState(''),[showAnswer,setShowAnswer]=useState(false),[showCode,setShowCode]=useState(false),[mobileNav,setMobileNav]=useState(false),[notice,setNotice]=useState('');
-  const itemMap=useMemo(()=>new Map(data.items.map(i=>[i.id,i])),[data.items]);
-  useEffect(()=>{try{const saved=localStorage.getItem(STORE);if(saved){const parsed=JSON.parse(saved);setState({...empty,...parsed});if(parsed.last)setSelected(parsed.last)}const theme=localStorage.getItem('engineering-theme')||'auto';document.documentElement.dataset.engineeringTheme=theme;setLoaded(true)}catch{setLoaded(true)}},[]);
-  useEffect(()=>{if(loaded)try{localStorage.setItem(STORE,JSON.stringify(state))}catch{}},[state,loaded]);
-  useEffect(()=>{const shortcut=(event:KeyboardEvent)=>{if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='k'){event.preventDefault();document.querySelector<HTMLInputElement>('.eg-search input')?.focus()}};window.addEventListener('keydown',shortcut);return()=>window.removeEventListener('keydown',shortcut)},[]);
-  const current=selected?itemMap.get(selected):undefined;
-  const filtered=useMemo(()=>data.items.filter(item=>{
-    const q=query.trim().toLowerCase();
-    const text=[item.title,item.section,item.why,item.idea,item.example,item.trap,item.question,item.answer,item.variant,item.architecture,item.flow,...item.links.map(id=>itemMap.get(id)?.title||id)].join(' ').toLowerCase();
-    const matchesQuery=!q||text.includes(q);
-    const matchesSection=section==='overview'||(section==='algorithms'?item.section==='Algorithms':section==='data-structures'?structureIds.has(item.id):section==='interview'?['Behavioral & leadership','Design cases','Portfolio projects'].includes(item.section):section==='saved'?state.bookmarks.includes(item.id)||Boolean(state.notes[item.id])||state.progress[item.id]==='Review':item.section===section);
-    return matchesQuery&&matchesSection&&(level==='All levels'||item.level===level)&&(status==='All progress'||(status==='Not started'?!state.progress[item.id]:state.progress[item.id]===status));
-  }),[data.items,itemMap,query,section,level,status,state]);
-  function openItem(id:string){if(!itemMap.has(id))return;setSelected(id);setShowAnswer(false);setShowCode(false);setState(s=>({...s,last:id}));history.replaceState(null,'',`/engineering/#${encodeURIComponent(id)}`);setMobileNav(false);window.scrollTo({top:0,behavior:'smooth'})}
-  useEffect(()=>{const id=decodeURIComponent(location.hash.slice(1));if(itemMap.has(id)){setSelected(id);setState(s=>({...s,last:id}))}},[itemMap]);
-  function updateProgress(id:string,value:string){setState(s=>({...s,progress:{...s.progress,[id]:value}}))}
-  function toggleBookmark(id:string){setState(s=>({...s,bookmarks:s.bookmarks.includes(id)?s.bookmarks.filter(x=>x!==id):[...s.bookmarks,id]}))}
-  function exportData(){const blob=new Blob([JSON.stringify({format:'engineering-field-guide-progress',version:1,...state},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='engineering-field-guide-progress.json';a.click();URL.revokeObjectURL(a.href)}
-  function importData(file?:File){if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const v=JSON.parse(String(reader.result));if(v.format!=='engineering-field-guide-progress'||typeof v.progress!=='object'||!Array.isArray(v.bookmarks)||typeof v.notes!=='object')throw Error();setState({progress:v.progress,bookmarks:v.bookmarks.filter((id:string)=>itemMap.has(id)),notes:v.notes,last:itemMap.has(v.last)?v.last:''});setNotice('Your progress was imported.')}catch{setNotice('That file is not a valid field guide export.')}};reader.readAsText(file)}
-  function changeSection(value:string){setSection(value);setQuery('');setSelected('');history.replaceState(null,'','/engineering/');setMobileNav(false)}
-  function closeLesson(){setSelected('');setSection('overview');setQuery('');history.replaceState(null,'','/engineering/')}
-  const completed=data.items.filter(i=>state.progress[i.id]==='Mastered').length;
-  const title=nav.find(n=>n.filter===section)?.label||section;
-  return <div className="eg-shell">
-    <aside className={`eg-sidebar ${mobileNav?'is-open':''}`} aria-label="Guide navigation">
-      <a className="eg-brand" href="/"><span className="eg-brand-mark">A<span>.</span></span><span><b>Field Guide</b><small>ENGINEERING / 2026</small></span></a>
-      <div className="eg-side-caption">YOUR WORKSPACE</div>
-      <nav>{nav.map((n,index)=><button key={n.filter} className={`eg-nav-item ${section===n.filter?'active':''} ${index===1||index===5||index===8?'nav-gap':''}`} onClick={()=>changeSection(n.filter)}><span className="eg-nav-icon">{n.icon}</span><span>{n.label}</span>{n.filter==='saved'&&state.bookmarks.length>0&&<i>{state.bookmarks.length}</i>}</button>)}</nav>
-      <div className="eg-sidebar-bottom"><div className="eg-progress-mini"><div><span>YOUR MASTERY</span><b>{completed}<small> / {data.items.length}</small></b></div><div className="eg-progress-track"><span style={{width:`${completed/data.items.length*100}%`}}/></div><small>{Math.round(completed/data.items.length*100)}% complete</small></div><a href="/" className="eg-back-home">← <span>Back to portfolio</span></a></div>
-    </aside>
-    {mobileNav&&<button className="eg-scrim" aria-label="Close navigation" onClick={()=>setMobileNav(false)}/>}
-    <main className="eg-main">
-      <header className="eg-topbar"><button className="eg-menu" onClick={()=>setMobileNav(!mobileNav)} aria-label="Toggle navigation">☰</button><div className="eg-breadcrumb"><span>FIELD GUIDE</span><b>/</b>{current?<><button onClick={closeLesson}>{title}</button><b>/</b><strong>{current.title}</strong></>:<strong>{title}</strong>}</div><div className="eg-top-actions"><span className="eg-local-badge"><i/> Saved on this device</span><button className="eg-theme" aria-label="Toggle dark mode" onClick={()=>{const t=document.documentElement.dataset.engineeringTheme==='dark'?'light':'dark';document.documentElement.dataset.engineeringTheme=t;localStorage.setItem('engineering-theme',t)}}>◐</button></div></header>
-      <div className="eg-content">
-        {current?<Lesson item={current} map={itemMap} state={state} answer={showAnswer} code={showCode} setAnswer={setShowAnswer} setCode={setShowCode} progress={updateProgress} bookmark={toggleBookmark} open={openItem} note={(id,v)=>setState(s=>({...s,notes:{...s.notes,[id]:v}}))}/>:<>
-          {section==='overview'?<><div className="eg-hero"><div className="eg-hero-copy"><div className="eg-kicker"><span/> A PRACTICAL KNOWLEDGE SYSTEM</div><h1>Build the instincts<br/>behind <em>great software.</em></h1><p>A field guide for the decisions, patterns and fundamentals that shape dependable systems—and strong engineers.</p><div className="eg-hero-cta"><button onClick={()=>openItem(state.last||data.items[0].id)} className="eg-primary">{state.last?'Continue reading':'Start exploring'} <span>↗</span></button><span>{data.items.length} field notes <i>·</i> 40 coding drills <i>·</i> 12 case studies</span></div></div><div className="eg-hero-art" aria-hidden="true"><div className="eg-orbit orbit-one"/><div className="eg-orbit orbit-two"/><div className="eg-art-core"><span>ENGINEERING</span><b>∞</b><small>THINK IN SYSTEMS</small></div><span className="eg-art-node node-a">01 / DESIGN</span><span className="eg-art-node node-b">02 / BUILD</span><span className="eg-art-node node-c">03 / LEARN</span><div className="eg-art-dot"/></div></div>
-          <div className="eg-section-heading"><div><span className="eg-kicker">THE LIBRARY</span><h2>Choose a direction</h2></div><span className="eg-muted">A map, not a checklist.</span></div><div className="eg-category-grid">{[
-            {filter:'System design',num:'01',name:'System design',desc:'Build services that stay useful at scale.',count:'30 concepts',className:'coral',glyph:'↗'},
-            {filter:'algorithms',num:'02',name:'Algorithms',desc:'Recognize patterns. Reason about trade-offs.',count:'23 lessons',className:'blue',glyph:'⌁'},
-            {filter:'data-structures',num:'03',name:'Data structures',desc:'Choose the right shape for your data.',count:'Explore concepts',className:'mint',glyph:'▤'},
-            {filter:'Databases',num:'04',name:'Databases',desc:'Understand indexes, transactions and storage.',count:'15 lessons',className:'violet',glyph:'◉'},
-            {filter:'Coding problems',num:'05',name:'Coding problems',desc:'Practice with annotated Python solutions.',count:'40 problems',className:'gold',glyph:'⌨'},
-            {filter:'SQL practice',num:'06',name:'SQL practice',desc:'Write queries, inspect results, discuss edge cases.',count:'8 exercises',className:'pink',glyph:'▧'},
-            {filter:'interview',num:'07',name:'Interview preparation',desc:'Architecture cases, leadership and project prompts.',count:'23 prompts',className:'dark',glyph:'↗'},
-            {filter:'Coding & engineering',num:'08',name:'Engineering practice',desc:'Testing, performance, debugging and operations.',count:'13 lessons',className:'sand',glyph:'⚙'},
-          ].map(c=><button className={`eg-category-card ${c.className}`} key={c.filter} onClick={()=>changeSection(c.filter)}><div className="eg-card-top"><span>{c.num} / GUIDE</span><b>{c.glyph}</b></div><div><h3>{c.name}</h3><p>{c.desc}</p></div><div className="eg-card-bottom"><span>{c.count}</span><b>↗</b></div></button>)}</div>
-          <div className="eg-bottom-strip"><div><span className="eg-strip-icon">◷</span><span><b>{state.last?`Pick up where you left off`:'Build a personal review loop'}</b><small>{state.last?itemMap.get(state.last)?.title:'Save concepts, keep private notes, and track your progress locally.'}</small></span></div><button onClick={()=>state.last?openItem(state.last):changeSection('saved')}>{state.last?'Continue →':'Open saved & review →'}</button></div>
-          <References references={data.references}/><LocalTools exportData={exportData} importData={importData} notice={notice}/>
-          </>:<>
-            <div className="eg-library-head"><div><div className="eg-kicker">FIELD GUIDE / {String(nav.findIndex(n=>n.filter===section)).padStart(2,'0')}</div><h1>{title}<span className="eg-count-pill">{filtered.length}</span></h1><p>{section==='saved'?'Your personal reading list and review queue.':section==='interview'?'Practice system design, leadership stories and credible project conversations.':`A focused collection of ${filtered.length} notes. Follow links to move between related ideas and practice.`}</p></div><div className="eg-head-mark">{nav.find(n=>n.filter===section)?.icon||'✳'}</div></div>
-            <div className="eg-tools-row"><label className="eg-search"><span>⌕</span><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search concepts, cues, examples…" aria-label="Search guide"/><kbd>⌘ K</kbd></label><label className="eg-filter"><span>LEVEL</span><select value={level} onChange={e=>setLevel(e.target.value)}><option>All levels</option><option>Core</option><option>Advanced</option></select></label><label className="eg-filter"><span>PROGRESS</span><select value={status} onChange={e=>setStatus(e.target.value)}><option>All progress</option><option>Not started</option><option>Learning</option><option>Review</option><option>Mastered</option></select></label></div>
-            <div className="eg-results-top"><span>{filtered.length} NOTES <i>·</i> SELECT A CARD TO OPEN</span><button onClick={()=>{setQuery('');setLevel('All levels');setStatus('All progress')}}>Reset filters ↺</button></div>
-            {filtered.length?<div className="eg-lesson-grid">{filtered.map(item=><button className="eg-lesson-card" key={item.id} onClick={()=>openItem(item.id)}><div className="eg-lesson-meta"><span>{item.section.toUpperCase()}</span><span>{item.level==='Advanced'?'ADVANCED':'CORE'} <i className={item.level==='Advanced'?'advanced':''}/></span></div><h3>{item.title}</h3><p>{item.why}</p><div className="eg-lesson-foot"><span>{state.progress[item.id]||'Not started'}{state.bookmarks.includes(item.id)&&<b className="eg-bookmark-mark">☆</b>}</span><b>↗</b></div></button>)}</div>:<div className="eg-empty"><span>⌕</span><h2>No notes found</h2><p>Try another search or clear the filters.</p></div>}
-            <References references={data.references}/><LocalTools exportData={exportData} importData={importData} notice={notice}/>
-          </>}
-        </>}
-        <footer className="eg-footer"><span>ENGINEERING FIELD GUIDE <i>·</i> MADE FOR THE LONG GAME</span><a href="/">ANWAR ZAHID ↗</a></footer>
+function parseRoute(hash: string, has: (id: string) => boolean): Route {
+  const h = decodeURIComponent(hash.replace(/^#/, ''));
+  if (h === 'review') return { view: 'review' };
+  if (h === 'handbook') return { view: 'handbook' };
+  if (h === 'saved') return { view: 'saved' };
+  if (h.startsWith('topic/') && topicByKey.has(h.slice(6))) return { view: 'topic', key: h.slice(6) };
+  if (has(h)) return { view: 'lesson', id: h };
+  return { view: 'home' };
+}
+const routeHash = (r: Route) => (r.view === 'home' ? '' : r.view === 'topic' ? `#topic/${r.key}` : r.view === 'lesson' ? `#${encodeURIComponent(r.id)}` : `#${r.view}`);
+
+export default function EngineeringApp({ data, handbook }: { data: Library; handbook: Handbook }) {
+  const itemMap = useMemo(() => new Map(data.items.map((i) => [i.id, i])), [data.items]);
+  const [state, setState] = useState<State>(empty);
+  const [loaded, setLoaded] = useState(false);
+  const [route, setRoute] = useState<Route>({ view: 'home' });
+  const [query, setQuery] = useState('');
+  const [navOpen, setNavOpen] = useState(false);
+  const [notice, setNotice] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
+  const today = dayKey();
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(STORE);
+      if (saved) setState({ ...empty, ...JSON.parse(saved) });
+    } catch { /* corrupt storage: start fresh */ }
+    setRoute(parseRoute(location.hash, (id) => itemMap.has(id)));
+    setLoaded(true);
+    const onPop = () => setRoute(parseRoute(location.hash, (id) => itemMap.has(id)));
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); searchRef.current?.focus(); }
+      if (e.key === '/' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement)) { e.preventDefault(); searchRef.current?.focus(); }
+    };
+    addEventListener('popstate', onPop);
+    addEventListener('keydown', onKey);
+    return () => { removeEventListener('popstate', onPop); removeEventListener('keydown', onKey); };
+  }, [itemMap]);
+  useEffect(() => { if (loaded) try { localStorage.setItem(STORE, JSON.stringify(state)); } catch { /* storage full or blocked */ } }, [state, loaded]);
+
+  const go = useCallback((next: Route) => {
+    history.pushState(null, '', `/engineering/${routeHash(next)}`);
+    setRoute(next); setQuery(''); setNavOpen(false);
+    if (next.view === 'lesson') setState((s) => ({ ...s, last: next.id }));
+    window.scrollTo({ top: 0 });
+  }, []);
+  const open = useCallback((id: string) => go({ view: 'lesson', id }), [go]);
+
+  const statusOf = (id: string) => state.progress[id] || 'Not started';
+  const setStatus = (id: string, value: string) => setState((s) => ({ ...s, progress: { ...s.progress, [id]: value } }));
+  const toggleSave = (id: string) => setState((s) => ({ ...s, bookmarks: s.bookmarks.includes(id) ? s.bookmarks.filter((x) => x !== id) : [...s.bookmarks, id] }));
+  const setNote = (id: string, v: string) => setState((s) => ({ ...s, notes: { ...s.notes, [id]: v } }));
+  const addToReview = (id: string) => setState((s) => s.srs[id] ? s : ({ ...s, srs: { ...s.srs, [id]: enroll() }, progress: { ...s.progress, [id]: s.progress[id] || 'Learning' } }));
+  const removeFromReview = (id: string) => setState((s) => { const srs = { ...s.srs }; delete srs[id]; return { ...s, srs }; });
+  const rate = (id: string, rating: Rating) => setState((s) => {
+    const card = schedule(s.srs[id], rating);
+    return { ...s, srs: { ...s.srs, [id]: card }, progress: { ...s.progress, [id]: statusFor(card) }, log: { ...s.log, [today]: (s.log[today] || 0) + 1 } };
+  });
+
+  const dueIds = data.items.filter((i) => isDue(state.srs[i.id], today)).map((i) => i.id);
+  const mastered = data.items.filter((i) => statusOf(i.id) === 'Mastered').length;
+  const stats = { due: dueIds.length, today: state.log[today] || 0, streak: streak(state.log, today), deck: Object.keys(state.srs).length, mastered };
+
+  function toggleTheme() {
+    const root = document.documentElement;
+    const dark = root.dataset.recapTheme ? root.dataset.recapTheme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    root.dataset.recapTheme = dark ? 'light' : 'dark';
+    try { localStorage.setItem(THEME, root.dataset.recapTheme); } catch { /* ignore */ }
+  }
+  function exportData() {
+    const blob = new Blob([JSON.stringify({ format: 'core-recap-progress', version: 2, ...state }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'core-recap-progress.json'; a.click(); URL.revokeObjectURL(a.href);
+  }
+  function importData(file?: File) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const v = JSON.parse(String(reader.result));
+        if (!['core-recap-progress', 'engineering-field-guide-progress'].includes(v.format) || typeof v.progress !== 'object' || !Array.isArray(v.bookmarks) || typeof v.notes !== 'object') throw Error('bad format');
+        const keep = <T,>(rec: Record<string, T> = {}) => Object.fromEntries(Object.entries(rec).filter(([id]) => itemMap.has(id)));
+        setState({ progress: keep(v.progress), bookmarks: v.bookmarks.filter((id: string) => itemMap.has(id)), notes: keep(v.notes), last: itemMap.has(v.last) ? v.last : '', srs: keep(v.srs), log: typeof v.log === 'object' && v.log ? v.log : {} });
+        setNotice('Your progress was imported.');
+      } catch { setNotice('That file is not a valid Core Recap export.'); }
+    };
+    reader.readAsText(file);
+  }
+
+  const q = query.trim().toLowerCase();
+  const results = q ? data.items.filter((i) => [i.title, i.section, i.why, i.idea, i.example, i.trap, i.question, i.answer].join(' ').toLowerCase().includes(q)) : [];
+  const current = route.view === 'lesson' ? itemMap.get(route.id) : undefined;
+  const activeKey = route.view === 'topic' ? route.key : current ? homeTopic(current).key : route.view;
+
+  const navButton = (key: string, label: string, icon: ReactNode, target: Route, badge?: number) => (
+    <button key={key} className="rc-nav-item" aria-current={activeKey === key ? 'page' : undefined} onClick={() => go(target)}>
+      <span className="rc-nav-icon" aria-hidden="true">{icon}</span><span>{label}</span>{badge ? <i>{badge}</i> : null}
+    </button>
+  );
+
+  return (
+    <div className="rc-shell">
+      <a className="rc-skip" href="#rc-main">Skip to content</a>
+      <aside className={`rc-sidebar ${navOpen ? 'is-open' : ''}`}>
+        <button className="rc-brand" onClick={() => go({ view: 'home' })}>
+          <span className="rc-brand-mark" aria-hidden="true"><Brain /></span>
+          <span><b>Core Recap</b><small>Theory, remembered</small></span>
+        </button>
+        <nav aria-label="Core Recap">
+          {navButton('home', 'Home', <House />, { view: 'home' })}
+          {navButton('review', 'Daily review', <CalendarCheck />, { view: 'review' }, stats.due)}
+          {navButton('handbook', 'Handbook', <BookOpenText />, { view: 'handbook' })}
+          <p className="rc-nav-label">Theory</p>
+          {TOPICS.filter((t) => t.group === 'Theory').map((t) => navButton(t.key, t.label, t.icon, { view: 'topic', key: t.key }))}
+          <p className="rc-nav-label">Practice</p>
+          {TOPICS.filter((t) => t.group === 'Practice').map((t) => navButton(t.key, t.label, t.icon, { view: 'topic', key: t.key }))}
+          <p className="rc-nav-label">Yours</p>
+          {navButton('saved', 'Saved & notes', <Bookmark />, { view: 'saved' }, state.bookmarks.length)}
+        </nav>
+        <div className="rc-side-foot">
+          <div className="rc-meter">
+            <div><span>Mastered</span><b>{mastered} / {data.items.length}</b></div>
+            <div className="rc-meter-track"><span style={{ width: `${(mastered / data.items.length) * 100}%` }} /></div>
+          </div>
+          <a href="/lab/" className="rc-back-home"><ArrowLeft aria-hidden="true" /> Back to the Lab</a>
+        </div>
+      </aside>
+      {navOpen && <button className="rc-scrim" aria-label="Close navigation" onClick={() => setNavOpen(false)} />}
+
+      <div className="rc-main">
+        <header className="rc-topbar">
+          <button className="rc-icon-btn rc-menu" onClick={() => setNavOpen(!navOpen)} aria-label="Toggle navigation" aria-expanded={navOpen}><Menu /></button>
+          <label className="rc-search">
+            <Search aria-hidden="true" />
+            <input ref={searchRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search all 152 notes…" aria-label="Search Core Recap" />
+            {query ? <button onClick={() => setQuery('')} aria-label="Clear search"><X /></button> : <kbd>/</kbd>}
+          </label>
+          <button className="rc-icon-btn" aria-label="Toggle dark mode" onClick={toggleTheme}><Sun className="rc-sun" /><Moon className="rc-moon" /></button>
+        </header>
+
+        <main id="rc-main" className="rc-content" tabIndex={-1}>
+          {q ? (
+            <section>
+              <PageHead eyebrow="Search" title={`${results.length} ${results.length === 1 ? 'match' : 'matches'} for “${query.trim()}”`} />
+              <ItemList items={results} statusOf={statusOf} saved={state.bookmarks} srs={state.srs} open={open} />
+            </section>
+          ) : route.view === 'home' ? (
+            <Home data={data} state={state} stats={stats} go={go} open={open} statusOf={statusOf} exportData={exportData} importData={importData} notice={notice} />
+          ) : route.view === 'review' ? (
+            <Review data={data} state={state} dueIds={dueIds} rate={rate} open={open} itemMap={itemMap} />
+          ) : route.view === 'handbook' ? (
+            <HandbookView handbook={handbook} />
+          ) : route.view === 'saved' ? (
+            <section>
+              <PageHead eyebrow="Yours" title="Saved & notes" lead="Notes you bookmarked or wrote something about. Everything stays in this browser." />
+              <ItemList items={data.items.filter((i) => state.bookmarks.includes(i.id) || state.notes[i.id]?.trim())} statusOf={statusOf} saved={state.bookmarks} srs={state.srs} open={open}
+                empty="Nothing saved yet. Use “Save” on any note to keep it here." />
+            </section>
+          ) : route.view === 'topic' ? (
+            <TopicView topic={topicByKey.get(route.key)!} items={data.items.filter(topicByKey.get(route.key)!.match)} statusOf={statusOf} saved={state.bookmarks} srs={state.srs} open={open} />
+          ) : current ? (
+            <Lesson key={current.id} item={current} map={itemMap} items={data.items} state={state} go={go} open={open}
+              setStatus={setStatus} toggleSave={toggleSave} setNote={setNote} addToReview={addToReview} removeFromReview={removeFromReview} />
+          ) : null}
+          <footer className="rc-footer"><span>Core Recap · progress and notes stay on this device</span><a href="/">Anwar Zahid</a></footer>
+        </main>
       </div>
-    </main>
-  </div>;
+    </div>
+  );
 }
 
-function Lesson({item,map,state,answer,code,setAnswer,setCode,progress,bookmark,open,note}:{item:Item;map:Map<string,Item>;state:State;answer:boolean;code:boolean;setAnswer:(b:boolean)=>void;setCode:(b:boolean)=>void;progress:(id:string,v:string)=>void;bookmark:(id:string)=>void;open:(id:string)=>void;note:(id:string,v:string)=>void}){
-  const relatedIds=new Set([...item.links,...Array.from(map.values()).filter(candidate=>candidate.links.includes(item.id)).map(candidate=>candidate.id)]);
-  const related=Array.from(relatedIds).map(id=>map.get(id)).filter((i):i is Item=>Boolean(i));
-  return <article className="eg-lesson-detail"><div className="eg-detail-back"><button onClick={()=>history.back()} className="eg-back-arrow">←</button><span>{item.section.toUpperCase()}</span><i>/</i><b>{item.level.toUpperCase()}</b><button className={`eg-save-button ${state.bookmarks.includes(item.id)?'saved':''}`} onClick={()=>bookmark(item.id)}>{state.bookmarks.includes(item.id)?'★ Saved':'☆ Save note'}</button></div><div className="eg-detail-title"><span className="eg-kicker">FIELD NOTE / {item.id.toUpperCase()}</span><h1>{item.title}</h1><p>{item.why}</p></div>
-    <div className="eg-detail-layout"><div className="eg-detail-main"><section className="eg-concept-box"><span className="eg-block-label"><i>01</i> THE IDEA</span><p>{item.idea}</p></section>{item.example&&<section className="eg-detail-block"><span className="eg-block-label"><i>02</i> IN PRACTICE</span><p>{item.example}</p></section>}{(item.requirements||item.scale||item.architecture||item.flow||item.failures)&&<section className="eg-detail-block eg-case-block"><span className="eg-block-label"><i>02</i> CASE STUDY</span>{item.requirements&&<p><b>Requirements</b>{item.requirements}</p>}{item.scale&&<p><b>Scale</b>{item.scale}</p>}{item.architecture&&<p><b>Architecture</b>{item.architecture}</p>}{item.flow&&<p><b>Request flow</b>{item.flow}</p>}{item.failures&&<p><b>Failure modes</b>{item.failures}</p>}</section>}{item.diagram&&<section className="eg-diagram"><div className="eg-block-label"><i>↳</i> SYSTEM SKETCH</div><pre>{item.diagram}</pre></section>}{item.trap&&<section className="eg-trap"><span>⚑</span><div><b>WATCH FOR</b><p>{item.trap}</p></div></section>}
-      <section className="eg-recall"><span className="eg-block-label"><i>↻</i> RETRIEVAL PRACTICE</span><h2>{item.question}</h2>{answer?<div className="eg-answer"><span>THINK IT THROUGH</span><p>{item.answer}</p></div>:<button onClick={()=>setAnswer(true)}>Reveal answer <span>⌄</span></button>}{answer&&<button className="eg-hide-answer" onClick={()=>setAnswer(false)}>Hide answer ↑</button>}</section>
-      {(item.code||item.language==='sql')&&<section className="eg-code-section"><div className="eg-code-heading"><span className="eg-block-label"><i>⌘</i> {item.language==='sql'?'SQL SOLUTION':'PYTHON SOLUTION'}</span><button onClick={()=>setCode(!code)}>{code?'Hide solution':'Reveal solution'} {code?'↑':'↓'}</button></div>{item.complexity&&<p className="eg-complexity"><b>COMPLEXITY</b> {item.complexity}</p>}{item.variant&&<p className="eg-variant"><b>ALTERNATIVE</b> {item.variant}</p>}{code&&<pre className="eg-code"><code>{item.code||item.answer}</code></pre>}{item.cases&&<p className="eg-samples">{item.cases.length} sample cases included in the source tests.</p>}{item.language==='sql'&&item.expected!==undefined&&<details className="eg-expected"><summary>Expected result</summary><pre>{JSON.stringify(item.expected,null,2)}</pre></details>}</section>}
-      {related.length>0&&<section className="eg-related"><span className="eg-block-label"><i>↔</i> CONNECTED IDEAS & PRACTICE</span><div>{related.map(r=><button onClick={()=>open(r.id)} key={r.id}><span>{r.section}</span><b>{r.title}</b><i>↗</i></button>)}</div></section>}
-      <section className="eg-note"><label htmlFor={`note-${item.id}`}><span className="eg-block-label"><i>✎</i> YOUR PRIVATE NOTE</span><span>Only stored in this browser</span></label><textarea id={`note-${item.id}`} value={state.notes[item.id]||''} onChange={e=>note(item.id,e.target.value)} placeholder="Capture a question, a useful analogy, or what you want to revisit…"/></section></div>
-      <aside className="eg-detail-aside"><div className="eg-aside-card"><span className="eg-block-label">READING STATUS</span><select aria-label="Progress status" value={state.progress[item.id]||''} onChange={e=>progress(item.id,e.target.value)}><option value="">Not started</option><option>Learning</option><option>Review</option><option>Mastered</option></select><div className="eg-status-hint">Mark this note as you build confidence.</div></div><div className="eg-aside-card"><span className="eg-block-label">AT A GLANCE</span><dl><dt>SECTION</dt><dd>{item.section}</dd><dt>LEVEL</dt><dd>{item.level}</dd><dt>LINKED NOTES</dt><dd>{related.length}</dd></dl></div><div className="eg-aside-quote"><b>“</b><p>Understanding a system means understanding the constraints it lives within.</p><span>FIELD GUIDE PRINCIPLE</span></div></aside>
-    </div></article>
+function PageHead({ eyebrow, title, lead, children }: { eyebrow: string; title: string; lead?: string; children?: ReactNode }) {
+  return <div className="rc-page-head"><p className="rc-eyebrow">{eyebrow}</p><h1>{title}</h1>{lead && <p className="rc-lead">{lead}</p>}{children}</div>;
 }
-function References({references}:{references:Library['references']}){return <details className="eg-references"><summary>Reference shelf <span>Primary sources for further reading</span></summary><div>{references.map(r=><a href={r.url} target="_blank" rel="noreferrer" key={r.url}>{r.title}<span>↗</span></a>)}</div></details>}
-function LocalTools({exportData,importData,notice}:{exportData:()=>void;importData:(f?:File)=>void;notice:string}){return <details className="eg-data-tools"><summary>Progress portability <span>Export or import your local study data</span></summary><div><p>Bookmarks, progress, notes and your last lesson stay in this browser. They are not sent to a server.</p><button onClick={exportData}>Export JSON</button><label>Import JSON<input type="file" accept="application/json,.json" onChange={e=>importData(e.target.files?.[0])}/></label>{notice&&<small role="status">{notice}</small>}</div></details>}
+
+function StatusDot({ status }: { status: string }) {
+  return <span className={`rc-status s-${status.toLowerCase().replace(' ', '-')}`}>{status}</span>;
+}
+
+function ItemList({ items, statusOf, saved, srs, open, empty }: { items: Item[]; statusOf: (id: string) => string; saved: string[]; srs: Record<string, Card>; open: (id: string) => void; empty?: string }) {
+  if (!items.length) return <div className="rc-empty"><Search aria-hidden="true" /><p>{empty ?? 'No notes match. Try a different word or clear the filters.'}</p></div>;
+  return (
+    <ul className="rc-list" role="list">
+      {items.map((item) => (
+        <li key={item.id}>
+          <button className="rc-row" onClick={() => open(item.id)}>
+            <span className="rc-row-main">
+              <span className="rc-row-meta">{item.section}{item.level === 'Advanced' && <em>Advanced</em>}{srs[item.id] && <em className="in-deck">In review</em>}</span>
+              <b>{item.title}</b>
+              <span className="rc-row-why">{item.why}</span>
+            </span>
+            <span className="rc-row-side">{saved.includes(item.id) && <BookmarkCheck aria-label="Saved" />}<StatusDot status={statusOf(item.id)} /></span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function TopicView({ topic, items, statusOf, saved, srs, open }: { topic: Topic; items: Item[]; statusOf: (id: string) => string; saved: string[]; srs: Record<string, Card>; open: (id: string) => void }) {
+  const [level, setLevel] = useState('All');
+  const [status, setStatus] = useState('All');
+  const shown = items.filter((i) => (level === 'All' || i.level === level) && (status === 'All' || statusOf(i.id) === status));
+  const done = items.filter((i) => statusOf(i.id) === 'Mastered').length;
+  return (
+    <section>
+      <PageHead eyebrow={topic.group} title={topic.label} lead={topic.blurb}>
+        <p className="rc-topic-progress">{items.length} notes · {done} mastered</p>
+      </PageHead>
+      <div className="rc-filters">
+        <Chips label="Level" options={['All', 'Core', 'Advanced']} value={level} onChange={setLevel} />
+        <Chips label="Progress" options={['All', ...STATUSES]} value={status} onChange={setStatus} />
+      </div>
+      <ItemList items={shown} statusOf={statusOf} saved={saved} srs={srs} open={open} />
+    </section>
+  );
+}
+
+function Chips({ label, options, value, onChange }: { label: string; options: readonly string[]; value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="rc-chips" role="group" aria-label={label}>
+      <span>{label}</span>
+      {options.map((o) => <button key={o} aria-pressed={value === o} onClick={() => onChange(o)}>{o}</button>)}
+    </div>
+  );
+}
+
+function Home({ data, state, stats, go, open, statusOf, exportData, importData, notice }: {
+  data: Library; state: State; stats: { due: number; today: number; streak: number; deck: number; mastered: number };
+  go: (r: Route) => void; open: (id: string) => void; statusOf: (id: string) => string;
+  exportData: () => void; importData: (f?: File) => void; notice: string;
+}) {
+  const last = state.last ? data.items.find((i) => i.id === state.last) : undefined;
+  return (
+    <>
+      <section className="rc-hero">
+        <p className="rc-eyebrow">Core Recap</p>
+        <h1>The theory that matters,<br /><span>recapped and remembered.</span></h1>
+        <p className="rc-lead">Short, linked notes on system design, databases, algorithms and engineering practice. Read a note, add it to your daily review, and recall it right before you would forget it.</p>
+        <div className="rc-hero-actions">
+          <button className="rc-btn primary" onClick={() => go({ view: 'review' })}>
+            <CalendarCheck aria-hidden="true" />{stats.due ? `Review ${stats.due} due ${stats.due === 1 ? 'card' : 'cards'}` : 'Start a daily review'}
+          </button>
+          {last ? <button className="rc-btn" onClick={() => open(last.id)}>Continue: {last.title} <ArrowRight aria-hidden="true" /></button>
+            : <button className="rc-btn" onClick={() => open(data.paths[0]?.ids[0] ?? data.items[0].id)}>Read the first note <ArrowRight aria-hidden="true" /></button>}
+        </div>
+      </section>
+
+      <section className="rc-stats" aria-label="Your study at a glance">
+        <Stat icon={<Target />} value={stats.due} label="Due today" />
+        <Stat icon={<Check />} value={stats.today} label="Reviewed today" />
+        <Stat icon={<Flame />} value={stats.streak} label={stats.streak === 1 ? 'Day streak' : 'Days streak'} />
+        <Stat icon={<Brain />} value={`${stats.mastered}`} label={`Mastered of ${data.items.length}`} />
+      </section>
+
+      <section className="rc-block">
+        <div className="rc-block-head"><h2><Route aria-hidden="true" /> Learning paths</h2><p>Curated orders that build on each other.</p></div>
+        <div className="rc-paths">
+          {data.paths.map((p) => {
+            const known = p.ids.filter((id) => state.srs[id] || statusOf(id) !== 'Not started').length;
+            const next = p.ids.find((id) => !state.srs[id] && statusOf(id) === 'Not started') ?? p.ids[0];
+            const nextItem = data.items.find((i) => i.id === next);
+            return (
+              <article key={p.title} className="rc-path">
+                <h3>{p.title}</h3>
+                <p>{p.ids.length} steps · {known} started</p>
+                <div className="rc-meter-track"><span style={{ width: `${(known / p.ids.length) * 100}%` }} /></div>
+                <button className="rc-link-btn" onClick={() => open(next)}>{known ? 'Next' : 'Begin'}: {nextItem?.title} <ArrowRight aria-hidden="true" /></button>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
+      {(['Theory', 'Practice'] as const).map((group) => (
+        <section className="rc-block" key={group}>
+          <div className="rc-block-head"><h2>{group === 'Theory' ? <Library aria-hidden="true" /> : <NotebookPen aria-hidden="true" />} {group}</h2>
+            <p>{group === 'Theory' ? 'The concepts to recap and keep.' : 'Apply the theory: attempt first, then reveal.'}</p></div>
+          <div className="rc-topics">
+            {TOPICS.filter((t) => t.group === group).map((t) => {
+              const items = data.items.filter(t.match);
+              const done = items.filter((i) => statusOf(i.id) === 'Mastered').length;
+              return (
+                <button key={t.key} className="rc-topic" onClick={() => go({ view: 'topic', key: t.key })}>
+                  <span className="rc-topic-icon" aria-hidden="true">{t.icon}</span>
+                  <b>{t.label}</b><span>{t.blurb}</span>
+                  <small>{items.length} notes{done ? ` · ${done} mastered` : ''}</small>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+
+      <section className="rc-block rc-method">
+        <h2>How to use it</h2>
+        <ol>
+          <li><b>Read one note.</b> The recap is the idea in a sentence or two; the example makes it concrete.</li>
+          <li><b>Answer the check question</b> out loud or on paper before you reveal it.</li>
+          <li><b>Add it to your daily review.</b> Cards come back after 1, 3, 7, 14, 30 and 60 days, sooner if you forget.</li>
+          <li><b>Practise.</b> Attempt coding, SQL and design problems before opening the solution.</li>
+        </ol>
+      </section>
+
+      <details className="rc-details">
+        <summary>Further reading</summary>
+        <ul className="rc-refs">{data.references.map((r) => <li key={r.url}><a href={r.url} target="_blank" rel="noreferrer">{r.title}</a></li>)}</ul>
+      </details>
+      <details className="rc-details">
+        <summary>Back up or move your progress</summary>
+        <p>Progress, review schedule, bookmarks and notes stay in this browser and are never sent to a server. Export them as JSON to keep a copy or move to another device.</p>
+        <div className="rc-row-actions">
+          <button className="rc-btn small" onClick={exportData}>Export JSON</button>
+          <label className="rc-btn small">Import JSON<input type="file" accept="application/json,.json" onChange={(e) => importData(e.target.files?.[0])} /></label>
+        </div>
+        {notice && <p role="status" className="rc-notice">{notice}</p>}
+      </details>
+    </>
+  );
+}
+
+function Stat({ icon, value, label }: { icon: ReactNode; value: number | string; label: string }) {
+  return <div className="rc-stat"><span aria-hidden="true">{icon}</span><b>{value}</b><small>{label}</small></div>;
+}
+
+function Review({ data, state, dueIds, rate, open, itemMap }: { data: Library; state: State; dueIds: string[]; rate: (id: string, r: Rating) => void; open: (id: string) => void; itemMap: Map<string, Item> }) {
+  const [scope, setScope] = useState('all');
+  const [newLimit, setNewLimit] = useState(5);
+  const [queue, setQueue] = useState<string[] | null>(null);
+  const [revealed, setRevealed] = useState(false);
+  const [doneCount, setDoneCount] = useState(0);
+  const inScope = (id: string) => scope === 'all' || topicByKey.get(scope)!.match(itemMap.get(id)!);
+  const due = dueIds.filter(inScope);
+  // New cards follow the learning-path order first, then the rest of the library.
+  const order = [...new Set([...data.paths.flatMap((p) => p.ids), ...data.items.map((i) => i.id)])];
+  const fresh = order.filter((id) => !state.srs[id] && inScope(id));
+  const currentId = queue?.[0];
+  const item = currentId ? itemMap.get(currentId) : undefined;
+
+  function start() { setQueue([...due, ...fresh.slice(0, newLimit)]); setRevealed(false); setDoneCount(0); }
+  function answer(r: Rating) {
+    if (!currentId) return;
+    rate(currentId, r);
+    setQueue((qq) => (qq ? (r === 'again' ? [...qq.slice(1), currentId] : qq.slice(1)) : qq));
+    setRevealed(false);
+    if (r !== 'again') setDoneCount((n) => n + 1);
+  }
+  useEffect(() => {
+    if (!item) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
+      if (!revealed && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); setRevealed(true); }
+      if (revealed && ['1', '2', '3', '4'].includes(e.key)) answer((['again', 'hard', 'good', 'easy'] as Rating[])[Number(e.key) - 1]);
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  });
+
+  if (!queue) {
+    const total = due.length + Math.min(newLimit, fresh.length);
+    return (
+      <section className="rc-review">
+        <PageHead eyebrow="Daily review" title={due.length ? `${due.length} ${due.length === 1 ? 'card is' : 'cards are'} due` : 'You are all caught up'}
+          lead="Recall the answer before you reveal it, then rate how it went. Cards you know come back later; cards you miss come back sooner." />
+        <div className="rc-review-setup">
+          <label>Topic
+            <select value={scope} onChange={(e) => setScope(e.target.value)}>
+              <option value="all">Everything</option>
+              {TOPICS.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
+            </select>
+          </label>
+          <label>New cards
+            <select value={newLimit} onChange={(e) => setNewLimit(Number(e.target.value))}>
+              {[0, 3, 5, 10, 20].map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </label>
+          <button className="rc-btn primary" disabled={!total} onClick={start}>{total ? `Start · ${total} ${total === 1 ? 'card' : 'cards'}` : 'Nothing to review'}</button>
+        </div>
+        <p className="rc-muted">{fresh.length} new notes available in this topic · {Object.keys(state.srs).length} in your deck</p>
+      </section>
+    );
+  }
+  if (!item) {
+    return (
+      <section className="rc-review rc-review-done">
+        <Check aria-hidden="true" />
+        <h1>Session complete</h1>
+        <p className="rc-lead">{doneCount} {doneCount === 1 ? 'card' : 'cards'} reviewed. Come back tomorrow; spacing is what makes it stick.</p>
+        <button className="rc-btn" onClick={() => setQueue(null)}>Back to review</button>
+      </section>
+    );
+  }
+  const card = state.srs[item.id];
+  const kind = kindOf(item);
+  return (
+    <section className="rc-review">
+      <div className="rc-review-progress"><span>{doneCount} done · {queue.length} left</span><button className="rc-link-btn" onClick={() => setQueue(null)}>End session</button></div>
+      <article className="rc-flash" aria-live="polite">
+        <p className="rc-eyebrow">{item.section} · {item.title}{!card && <em className="rc-new">New</em>}</p>
+        <h2>{item.question}</h2>
+        {!revealed ? (
+          <button className="rc-btn primary rc-reveal" onClick={() => setRevealed(true)}>Show answer <kbd>Space</kbd></button>
+        ) : (
+          <div className="rc-flash-back">
+            <p className="rc-answer">{kind === 'code' ? item.idea : item.answer}</p>
+            {kind === 'code' && item.complexity && <p className="rc-muted">{item.complexity}</p>}
+            {kind !== 'code' && item.idea !== item.answer && <p className="rc-flash-recap"><b>Recap</b> {kind === 'case' ? item.architecture : item.idea}</p>}
+            {item.trap && kind === 'concept' && <p className="rc-flash-recap"><b>Watch for</b> {item.trap}</p>}
+            <button className="rc-link-btn" onClick={() => open(item.id)}>Open the full note <ArrowRight aria-hidden="true" /></button>
+            <div className="rc-rate" role="group" aria-label="How well did you recall it?">
+              {(['again', 'hard', 'good', 'easy'] as Rating[]).map((r, i) => (
+                <button key={r} className={`r-${r}`} onClick={() => answer(r)}>
+                  <b>{r[0].toUpperCase() + r.slice(1)}</b><small>{r === 'again' ? 'this session' : formatGap(gapDays(card, r))}</small><kbd>{i + 1}</kbd>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </article>
+    </section>
+  );
+}
+
+function HandbookView({ handbook }: { handbook: Handbook }) {
+  return (
+    <section className="rc-handbook">
+      <PageHead eyebrow="Handbook" title="The long-form recap" lead="The interview method and the deeper reasoning behind the notes, in one readable page." />
+      <nav className="rc-toc" aria-label="Handbook contents">
+        <ol>{handbook.toc.map((t) => <li key={t.id}><a href={`#${t.id}`} onClick={(e) => { e.preventDefault(); document.getElementById(t.id)?.scrollIntoView({ behavior: 'smooth' }); }}>{t.title}</a></li>)}</ol>
+      </nav>
+      <div className="rc-prose" dangerouslySetInnerHTML={{ __html: handbook.html }} />
+    </section>
+  );
+}
+
+function Reveal({ label, children, defaultOpen = false }: { label: string; children: ReactNode; defaultOpen?: boolean }) {
+  const [shown, setShown] = useState(defaultOpen);
+  return (
+    <div className={`rc-reveal-block ${shown ? 'open' : ''}`}>
+      <button className="rc-reveal-toggle" aria-expanded={shown} onClick={() => setShown(!shown)}>{shown ? `Hide ${label.toLowerCase()}` : `Reveal ${label.toLowerCase()}`}</button>
+      {shown && <div className="rc-reveal-body">{children}</div>}
+    </div>
+  );
+}
+
+function Lesson({ item, map, items, state, go, open, setStatus, toggleSave, setNote, addToReview, removeFromReview }: {
+  item: Item; map: Map<string, Item>; items: Item[]; state: State; go: (r: Route) => void; open: (id: string) => void;
+  setStatus: (id: string, v: string) => void; toggleSave: (id: string) => void; setNote: (id: string, v: string) => void;
+  addToReview: (id: string) => void; removeFromReview: (id: string) => void;
+}) {
+  const topic = homeTopic(item);
+  const siblings = items.filter(topic.match);
+  const index = siblings.findIndex((i) => i.id === item.id);
+  const prev = siblings[index - 1], next = siblings[index + 1];
+  const related = [...new Set([...item.links, ...items.filter((c) => c.links.includes(item.id)).map((c) => c.id)])].map((id) => map.get(id)).filter((i): i is Item => Boolean(i) && i!.id !== item.id);
+  const kind = kindOf(item);
+  const saved = state.bookmarks.includes(item.id);
+  const card = state.srs[item.id];
+  const today = dayKey();
+
+  return (
+    <article className="rc-lesson">
+      <nav className="rc-crumbs" aria-label="Breadcrumb">
+        <button onClick={() => go({ view: 'topic', key: topic.key })}><ArrowLeft aria-hidden="true" /> {topic.label}</button>
+        <span>{index + 1} of {siblings.length}</span>
+      </nav>
+      <header className="rc-lesson-head">
+        <p className="rc-eyebrow">{item.section}{item.level === 'Advanced' && <em>Advanced</em>}</p>
+        <h1>{item.title}</h1>
+        {kind === 'concept' && <p className="rc-lead">{item.why}</p>}
+      </header>
+
+      <div className="rc-lesson-grid">
+        <div className="rc-lesson-body">
+          {kind === 'concept' && <>
+            <section className="rc-recap"><h2>The recap</h2><p>{item.idea}</p></section>
+            {item.example && <section className="rc-sec"><h2>In practice</h2><p>{item.example}</p></section>}
+            {item.diagram && <section className="rc-sec"><h2>Sketch</h2><pre className="rc-diagram">{item.diagram.replace(/\s+$/, '')}</pre></section>}
+            {item.trap && <aside className="rc-trap"><h2>Watch for</h2><p>{item.trap}</p></aside>}
+            <section className="rc-check"><h2>Check yourself</h2><p className="rc-question">{item.question}</p>
+              <Reveal label="Answer"><p>{item.answer}</p></Reveal></section>
+          </>}
+
+          {kind === 'code' && <>
+            <section className="rc-problem"><h2>Problem</h2><p>{item.question}</p>{item.example && <pre className="rc-example">{item.example}</pre>}</section>
+            <p className="rc-muted">Give it 15 minutes on your own before you reveal anything. Each step below gives away a little more.</p>
+            <Reveal label="Hint"><p>{item.why}</p></Reveal>
+            <Reveal label="Approach"><p>{item.idea}</p>{item.complexity && <p className="rc-complexity"><b>Complexity</b> {item.complexity}</p>}</Reveal>
+            <Reveal label="Solution">
+              <pre className="rc-code"><code>{item.code}</code></pre>
+              {item.variant && <p className="rc-complexity"><b>Variant</b> {item.variant}</p>}
+              {item.cases && <p className="rc-muted">{item.cases.length} test cases for this function live in the repository.</p>}
+            </Reveal>
+          </>}
+
+          {kind === 'sql' && <>
+            <section className="rc-problem"><h2>Problem</h2><p>{item.question}</p></section>
+            {item.trap && <aside className="rc-trap"><h2>Edge cases</h2><p>{item.trap}</p></aside>}
+            <Reveal label="Approach"><p>{item.idea}</p></Reveal>
+            <Reveal label="Query">
+              <pre className="rc-code"><code>{item.code}</code></pre>
+              {item.expected !== undefined && <><p className="rc-complexity"><b>Expected result on the fixture</b></p><pre className="rc-example">{JSON.stringify(item.expected)}</pre></>}
+            </Reveal>
+          </>}
+
+          {kind === 'case' && <>
+            <section className="rc-problem"><h2>Design brief</h2><p>{item.requirements ?? item.question}</p>
+              {item.scale && <p className="rc-complexity"><b>Scale</b> {item.scale}</p>}</section>
+            <p className="rc-muted">Sketch your own components, data model and request flow first. Then compare.</p>
+            <Reveal label="Architecture">
+              <pre className="rc-diagram">{(item.diagram ?? item.architecture ?? '').replace(/\s+$/, '')}</pre>
+              {item.flow && <><h3>Request flow</h3><p>{item.flow}</p></>}
+            </Reveal>
+            <Reveal label="Failure modes">{item.failures && <p>{item.failures}</p>}<h3>Deep dive</h3><p>{item.answer}</p></Reveal>
+          </>}
+
+          {related.length > 0 && (
+            <section className="rc-sec"><h2>Connected notes</h2>
+              <div className="rc-related">{related.map((r) => <button key={r.id} onClick={() => open(r.id)}><small>{r.section}</small><b>{r.title}</b></button>)}</div>
+            </section>
+          )}
+          <section className="rc-sec rc-note">
+            <label htmlFor={`note-${item.id}`}><h2>Your note</h2><small>Only stored in this browser</small></label>
+            <textarea id={`note-${item.id}`} value={state.notes[item.id] || ''} onChange={(e) => setNote(item.id, e.target.value)} placeholder="An analogy, a question, or the part you keep forgetting…" />
+          </section>
+          <nav className="rc-pager" aria-label="Next and previous notes">
+            {prev ? <button onClick={() => open(prev.id)}><small><ArrowLeft aria-hidden="true" /> Previous</small><b>{prev.title}</b></button> : <span />}
+            {next ? <button className="next" onClick={() => open(next.id)}><small>Next <ArrowRight aria-hidden="true" /></small><b>{next.title}</b></button> : <span />}
+          </nav>
+        </div>
+
+        <aside className="rc-lesson-aside">
+          <div className="rc-panel">
+            <h2>Spaced review</h2>
+            {card ? <>
+              <p>{isDue(card, today) ? 'Due now.' : `Next recall in ${formatGap(Math.round((new Date(card.due).getTime() - new Date(today).getTime()) / 864e5))}.`} Reviewed {card.reps} {card.reps === 1 ? 'time' : 'times'}.</p>
+              {isDue(card, today) && <button className="rc-btn small primary" onClick={() => go({ view: 'review' })}>Review now</button>}
+              <button className="rc-link-btn" onClick={() => removeFromReview(item.id)}>Remove from review</button>
+            </> : <>
+              <p>Add this note and it comes back tomorrow as a recall card.</p>
+              <button className="rc-btn small primary" onClick={() => addToReview(item.id)}><CalendarCheck aria-hidden="true" /> Add to daily review</button>
+            </>}
+          </div>
+          <div className="rc-panel">
+            <label htmlFor="rc-status"><h2>Progress</h2></label>
+            <select id="rc-status" aria-label="Progress status" value={state.progress[item.id] || 'Not started'} onChange={(e) => setStatus(item.id, e.target.value === 'Not started' ? '' : e.target.value)}>
+              {STATUSES.map((s) => <option key={s}>{s}</option>)}
+            </select>
+            <button className={`rc-btn small ${saved ? 'is-saved' : ''}`} aria-pressed={saved} onClick={() => toggleSave(item.id)}>
+              {saved ? <BookmarkCheck aria-hidden="true" /> : <Bookmark aria-hidden="true" />}{saved ? 'Saved' : 'Save'}
+            </button>
+          </div>
+        </aside>
+      </div>
+    </article>
+  );
+}

@@ -12,7 +12,6 @@ ui:
   nav.projects: "Проекты"
   nav.lab: "Unsupervised Lab"
   nav.labShort: "Лаборатория"
-  nav.engineering: "Инженерия"
   nav.contact: "Контакты"
   nav.publications: "Публикации"
   nav.experience: "Опыт"
@@ -188,6 +187,8 @@ ui:
   lab.hint.prompt: "Расширение для более точных промптов (на английском)"
   lab.hint.carry: "Соберите башню из друзей, пригибайтесь под мостами (на английском)"
   lab.hint.save: "Ловите падающих друзей (на английском)"
+  lab.hint.recap: "Главная теория разработки — коротко и надолго в памяти (на английском)"
+  lab.group.learn: "Учёба"
   lab.category.games: "Игры"
   lab.compare.title: "Text Compare"
 

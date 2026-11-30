@@ -11,7 +11,6 @@ ui:
   nav.projects: "项目"
   nav.lab: "Unsupervised Lab"
   nav.labShort: "实验室"
-  nav.engineering: "工程指南"
   nav.contact: "联系"
   nav.publications: "论文"
   nav.experience: "经历"
@@ -186,6 +185,8 @@ ui:
   lab.hint.prompt: "让 AI 提示词更好用的浏览器扩展（英文界面）"
   lab.hint.carry: "叠起人塔，躲开低桥（英文界面）"
   lab.hint.save: "接住从空中落下的朋友（英文界面）"
+  lab.hint.recap: "工程核心理论精要，读过就记得住（英文界面）"
+  lab.group.learn: "学习"
   lab.category.games: "游戏"
   lab.compare.title: "Text Compare"
 

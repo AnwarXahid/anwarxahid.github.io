@@ -1,18 +1,29 @@
 ---
 import EngineeringApp from '../../features/engineering/EngineeringApp';
+import { renderHandbook } from '../../features/engineering/handbook';
 import library from '../../../engineering-field-guide/content/library.json';
+import handbookSource from '../../../engineering-field-guide/content/handbook.md?raw';
+
+const handbook = renderHandbook(handbookSource);
 ---
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#f4f2ec" />
-    <title>Engineering Field Guide — Anwar Zahid</title>
-    <meta name="description" content="A practical, searchable engineering field guide covering system design, algorithms, databases, coding and interview preparation." />
+    <meta name="theme-color" content="#f6f3ec" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#181a19" media="(prefers-color-scheme: dark)" />
+    <title>Core Recap: engineering theory, remembered — Anwar Zahid</title>
+    <meta name="description" content="Core Recap: short, linked notes on system design, databases, algorithms and engineering practice, with spaced-repetition review and practice problems." />
     <link rel="canonical" href="https://anwarxahid.github.io/engineering/" />
     <link rel="icon" href="/images/favicon.svg" type="image/svg+xml" />
-    <script is:inline>try{const t=localStorage.getItem('engineering-theme');if(t)document.documentElement.dataset.engineeringTheme=t}catch{}</script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,500;7..72,600&family=Source+Sans+3:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" />
+    <script is:inline>try{const t=localStorage.getItem('engineering-theme');if(t==='light'||t==='dark')document.documentElement.dataset.recapTheme=t}catch{}</script>
   </head>
-  <body><EngineeringApp client:load data={library} /><noscript><p>Enable JavaScript to explore the interactive field guide. <a href="/">Return to the portfolio</a>.</p></noscript></body>
+  <body>
+    <EngineeringApp client:load data={library} handbook={handbook} />
+    <noscript><p>Core Recap needs JavaScript. <a href="/lab/">Return to the Lab</a>.</p></noscript>
+  </body>
 </html>

@@ -150,7 +150,6 @@
           <a href="#publications">{% t "nav.research" %}Research{% endt %}</a>
           <a href="#projects">{% t "nav.projects" %}Projects{% endt %}</a>
           <a href="{{ '/lab/' | lurl }}" aria-label="{% t "nav.lab" %}Unsupervised Lab{% endt %}">{% t "nav.labShort" %}Lab{% endt %} <span aria-hidden="true">↗</span></a>
-          <a href="/engineering/">{% t "nav.engineering" %}Engineering{% endt %} <span aria-hidden="true">↗</span></a>
           <a href="#contact">{% t "nav.contact" %}Contact{% endt %}</a>
           {% else %}
           {% for item in site.data.navigation.main %}<a href="{{ item.url | lurl }}">{% t "nav." | append: item.key %}{{ item.title }}{% endt %}</a>{% endfor %}

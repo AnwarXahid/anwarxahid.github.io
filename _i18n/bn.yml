@@ -12,7 +12,6 @@ ui:
   nav.projects: "প্রজেক্ট"
   nav.lab: "Unsupervised Lab"
   nav.labShort: "ল্যাব"
-  nav.engineering: "ইঞ্জিনিয়ারিং"
   nav.contact: "যোগাযোগ"
   nav.publications: "প্রকাশনা"
   nav.experience: "অভিজ্ঞতা"
@@ -189,6 +188,8 @@ ui:
   lab.hint.prompt: "AI প্রম্পট আরও ভালো করার ব্রাউজার এক্সটেনশন (ইংরেজিতে)"
   lab.hint.carry: "বন্ধুদের দিয়ে টাওয়ার বানান, সেতু এড়িয়ে চলুন (ইংরেজিতে)"
   lab.hint.save: "পড়ন্ত বন্ধুদের লুফে নিন (ইংরেজিতে)"
+  lab.hint.recap: "ইঞ্জিনিয়ারিংয়ের জরুরি তত্ত্ব, সংক্ষেপে আর মনে রাখার মতো করে (ইংরেজিতে)"
+  lab.group.learn: "শেখা"
   lab.category.games: "গেম"
   lab.compare.title: "Text Compare"
 

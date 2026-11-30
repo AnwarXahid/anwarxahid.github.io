@@ -11,7 +11,6 @@ ui:
   nav.projects: "प्रोजेक्ट"
   nav.lab: "Unsupervised Lab"
   nav.labShort: "लैब"
-  nav.engineering: "इंजीनियरिंग"
   nav.contact: "संपर्क"
   nav.publications: "प्रकाशन"
   nav.experience: "अनुभव"
@@ -188,6 +187,8 @@ ui:
   lab.hint.prompt: "बेहतर AI प्रॉम्प्ट के लिए ब्राउज़र एक्सटेंशन (अंग्रेज़ी में)"
   lab.hint.carry: "दोस्तों का टॉवर बनाएँ, पुलों से बचें (अंग्रेज़ी में)"
   lab.hint.save: "गिरते दोस्तों को पकड़ें (अंग्रेज़ी में)"
+  lab.hint.recap: "इंजीनियरिंग के ज़रूरी सिद्धांत, संक्षेप में और याद रहने लायक (अंग्रेज़ी में)"
+  lab.group.learn: "सीखें"
   lab.category.games: "खेल"
   lab.compare.title: "Text Compare"
 

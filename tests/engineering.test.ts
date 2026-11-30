@@ -31,3 +31,32 @@ describe('Engineering Field Guide curriculum', () => {
     }
   });
 });
+
+describe('Core Recap review scheduler', () => {
+  it('climbs the box ladder on success and resets on a lapse', async () => {
+    const { schedule, enroll, isDue, statusFor, addDays } = await import('../src/features/engineering/srs');
+    const day = '2026-11-30';
+    const fresh = enroll(day);
+    expect(fresh.due).toBe('2026-12-01');
+    expect(isDue(fresh, day)).toBe(false);
+    const good = schedule(fresh, 'good', day);
+    expect(good).toMatchObject({ box: 1, due: '2026-12-01', reps: 1, lapses: 0 });
+    const easy = schedule(good, 'easy', day);
+    expect(easy).toMatchObject({ box: 3, due: addDays(day, 7) });
+    expect(statusFor(easy)).toBe('Review');
+    const again = schedule(easy, 'again', day);
+    expect(again).toMatchObject({ box: 0, due: day, lapses: 1 });
+    expect(isDue(again, day)).toBe(true);
+    let card = fresh;
+    for (let i = 0; i < 8; i++) card = schedule(card, 'good', day);
+    expect(card.box).toBe(6);
+    expect(statusFor(card)).toBe('Mastered');
+  });
+
+  it('counts a streak across consecutive days, including across month ends', async () => {
+    const { streak } = await import('../src/features/engineering/srs');
+    expect(streak({ '2026-11-29': 3, '2026-11-30': 1, '2026-12-01': 4 }, '2026-12-01')).toBe(3);
+    expect(streak({ '2026-11-30': 2 }, '2026-12-01')).toBe(1);
+    expect(streak({ '2026-11-28': 2 }, '2026-12-01')).toBe(0);
+  });
+});

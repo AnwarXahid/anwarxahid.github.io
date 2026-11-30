@@ -11,7 +11,6 @@ ui:
   nav.projects: "Projets"
   nav.lab: "Unsupervised Lab"
   nav.labShort: "Lab"
-  nav.engineering: "Ingénierie"
   nav.contact: "Contact"
   nav.publications: "Publications"
   nav.experience: "Parcours"
@@ -189,6 +188,8 @@ ui:
   lab.hint.prompt: "Extension pour de meilleurs prompts IA (en anglais)"
   lab.hint.carry: "Empilez vos amis, évitez les ponts (en anglais)"
   lab.hint.save: "Rattrapez vos amis en pleine chute (en anglais)"
+  lab.hint.recap: "L’essentiel de la théorie en ingénierie, résumé pour ne pas l’oublier (en anglais)"
+  lab.group.learn: "Apprendre"
   lab.category.games: "Jeux"
   lab.compare.title: "Text Compare"
 

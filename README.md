@@ -4,9 +4,9 @@ My personal website: research, publications, experience, teaching, writing, and 
 
 **[Visit the portfolio](https://anwarxahid.github.io/)** · **[Explore the Lab](https://anwarxahid.github.io/lab/)**
 
-## Engineering Field Guide
+## Core Recap
 
-The [Engineering Field Guide](/engineering/) is a responsive, searchable study library built directly into the portfolio. It contains 152 modular notes, 40 coding problems, and 12 architecture cases, with concept links, revealable solutions, bookmarks, private local notes, progress tracking, and dark mode. Study data stays in this browser and can be exported or imported as JSON; there is no account or cross-device sync. The source datasets and extension workflow live in [`engineering-field-guide/`](engineering-field-guide/), and the integration design and test coverage are described in [`docs/ENGINEERING_FIELD_GUIDE.md`](docs/ENGINEERING_FIELD_GUIDE.md).
+[Core Recap](/engineering/) (in the Lab, under Learn) is a calm, searchable recap of the engineering theory that matters. It contains 152 linked notes, 40 coding problems, 12 architecture cases, a long-form handbook and four learning paths, with a spaced-repetition daily review, attempt-first practice, bookmarks, private local notes, progress tracking and dark mode. Study data stays in this browser and can be exported or imported as JSON; there is no account or cross-device sync. The source datasets and extension workflow live in [`engineering-field-guide/`](engineering-field-guide/), and the integration design and test coverage are described in [`docs/CORE_RECAP.md`](docs/CORE_RECAP.md).
 
 ## Unsupervised Lab
 
