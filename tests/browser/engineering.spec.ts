@@ -5,8 +5,8 @@ test('engineering guide supports desktop study, local notes and mobile navigatio
   await page.goto('/engineering/');
   await expect(page.getByRole('heading', { name: /Build the instincts/ })).toBeVisible();
   await expect(page.getByText('40 coding drills')).toBeVisible();
-  await page.getByRole('button', { name: /System design/ }).first().click();
-  await expect(page.getByRole('heading', { name: 'System design' })).toBeVisible();
+  await page.locator('.eg-sidebar nav .eg-nav-item').filter({ hasText: 'System design' }).click();
+  await expect(page.locator('.eg-library-head h1')).toContainText('System design');
   await expect(page.locator('.eg-lesson-card')).toHaveCount(30);
   await page.getByRole('button', { name: /Capacity estimation/ }).click();
   await expect(page.getByRole('heading', { name: 'Capacity estimation' })).toBeVisible();
