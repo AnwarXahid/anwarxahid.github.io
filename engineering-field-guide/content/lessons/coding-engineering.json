@@ -1,0 +1,405 @@
+{
+  "locality": {
+    "definition": "**Memory locality** means a program accesses data that is close together in memory (spatial locality) or that it used recently (temporal locality). Good locality lets the CPU cache serve most reads. **False sharing** is a slowdown that happens when threads write to different variables that happen to share one cache line.",
+    "origin": "Peter Denning’s 1968 “working set” model formalized the principle of locality for virtual memory. As processors got much faster than memory from the 1980s on, CPU caches — and therefore locality — became one of the biggest factors in real-world performance.",
+    "explain": [
+      "Reading main memory takes around 100 ns; reading the CPU’s L1 cache takes about 1 ns. The CPU never fetches a single byte: it loads a whole **cache line** (usually 64 bytes), and it **prefetches** the next lines when it sees you reading in order.",
+      "So walking an **array** in order is extremely fast: one memory fetch brings in many elements, and the prefetcher gets ahead of you. Walking a **linked list** jumps to a random address at every node, so nearly every step can be a cache miss. Both are O(n), yet the array can be 10× faster or more.",
+      "Big-O counts steps but ignores what each step costs. When performance matters, data layout matters: arrays of plain values, processing data in the order it is stored, and keeping data used together close together.",
+      "**False sharing**: two threads each increment their own counter, but the counters sit in the same 64-byte line. Each write forces the other core’s copy of the line to be invalidated, so the line bounces between cores and both threads slow down — even though they share no data."
+    ],
+    "analogy": "Cooking with all your ingredients laid out on the counter, in order, versus walking to a different cupboard for each ingredient. False sharing is two cooks forced to share one chopping board, though each is cutting something different.",
+    "example": {
+      "title": "Per-thread counters that don’t scale",
+      "steps": [
+        "Eight threads each count events in their own slot of `long counts[8]`. The array is 64 bytes — exactly one cache line.",
+        "Adding threads makes the program *slower*: every increment invalidates the line in the other seven cores.",
+        "Fix: pad each counter to its own 64-byte line (or give each thread a local variable and combine the totals at the end).",
+        "Throughput now grows with the number of threads.",
+        "Measure before and after — padding costs memory, so only use it where profiling shows contention."
+      ]
+    },
+    "mistakes": [
+      "Assuming equal Big-O means equal speed.",
+      "Choosing linked structures for data that is mostly scanned.",
+      "Adding padding everywhere without measuring."
+    ],
+    "takeaways": [
+      "The CPU loads 64-byte lines and rewards sequential access.",
+      "Arrays usually beat pointer-chasing structures in practice.",
+      "Keep data written by different threads on different cache lines."
+    ]
+  },
+  "threads": {
+    "definition": "A **process** is a running program with its own private memory. A **thread** is a path of execution inside a process; threads of the same process share memory. **Async** (event-loop) code runs many tasks on few threads by switching to other work whenever a task is waiting for I/O.",
+    "origin": "Processes date from 1960s time-sharing systems such as Multics. Threads became mainstream with POSIX threads (1995) and Java (1996). Event-loop servers spread with Node.js (2009), and the `async`/`await` syntax, introduced in C# 5 (2012), was adopted by Python (2015) and JavaScript (2017).",
+    "explain": [
+      "**Concurrency** means handling many things at once by interleaving them; **parallelism** means actually running them at the same moment on several cores. Async gives concurrency; parallelism needs several threads or processes on several cores.",
+      "**Processes** are isolated: a crash in one doesn’t corrupt another, but sharing data requires messages or shared files, and each process costs more memory.",
+      "**Threads** share memory, which makes sharing easy — and makes it easy to corrupt data with races, which is why locks exist. Each thread also needs its own stack (often around 1 MB), so tens of thousands of threads get expensive.",
+      "**Async** fits work that mostly **waits**: HTTP calls, database queries, files. One thread can juggle thousands of waiting requests. It doesn’t make CPU work faster, and one blocking call inside the event loop freezes every task on it."
+    ],
+    "analogy": "A restaurant: processes are separate restaurants; threads are several cooks sharing one kitchen (and fighting over the stove); async is one waiter serving twenty tables by never standing still while a kitchen order is cooking.",
+    "example": {
+      "title": "Pick a model for two jobs",
+      "steps": [
+        "Job 1: call 500 external APIs, each taking about 200 ms, mostly waiting. Async with one event loop does them all in about 200 ms total, with tiny memory use.",
+        "Job 2: resize 500 images, each needing 100 ms of pure CPU work. Async gives no gain — there is no waiting to overlap.",
+        "On an 8-core machine, a pool of 8 worker processes (or threads, in a language without a global lock) does job 2 in about 500 × 100 ms ÷ 8 ≈ 6.3 s.",
+        "In Python, CPU-bound threads are limited by the Global Interpreter Lock, so use processes for job 2.",
+        "Mixing them: an async web server hands the CPU-heavy part to a worker pool and awaits its result."
+      ]
+    },
+    "mistakes": [
+      "Expecting async to speed up CPU-bound work.",
+      "Calling a blocking library inside an event loop.",
+      "Creating one thread per request with no limit."
+    ],
+    "takeaways": [
+      "Processes isolate; threads share memory; async multiplexes waiting.",
+      "I/O-bound → async or many threads; CPU-bound → parallel workers.",
+      "Measure where time goes before choosing."
+    ]
+  },
+  "locks": {
+    "definition": "A **lock** (mutex) lets only one thread at a time enter a critical section of code. A **deadlock** is when threads wait for each other in a circle and none of them can ever continue.",
+    "origin": "Edsger Dijkstra introduced semaphores and the “dining philosophers” deadlock puzzle in 1965. In 1971 Coffman, Elphick and Shoshani listed the four conditions that must all hold for a deadlock to occur.",
+    "explain": [
+      "When two threads update shared data at the same time, their steps interleave and updates get lost — a **race condition**. A lock makes the critical section run one thread at a time.",
+      "Deadlock needs **all four** conditions: (1) **mutual exclusion** — a resource is held by one thread at a time; (2) **hold and wait** — a thread holds one lock while waiting for another; (3) **no preemption** — locks can’t be taken away; (4) **circular wait** — A waits for B while B waits for A.",
+      "Break any one of them and deadlock is impossible. The most practical fix is to break circular wait with a **global lock order**: every thread always acquires locks in the same order (for example, by account ID).",
+      "Other good habits: hold locks for as short a time as possible, never call slow external services while holding one, and prefer higher-level tools (concurrent queues, atomic operations) when they fit."
+    ],
+    "analogy": "Two cars meet on a narrow bridge from opposite ends; each waits for the other to reverse, so neither moves. A rule like “eastbound traffic always waits” prevents it.",
+    "example": {
+      "title": "Two transfers deadlock",
+      "steps": [
+        "Thread 1 transfers A → B: it locks A, then tries to lock B.",
+        "Thread 2 transfers B → A at the same moment: it locks B, then tries to lock A.",
+        "Thread 1 holds A and waits for B; thread 2 holds B and waits for A — a circle. Both wait forever.",
+        "Fix: always lock the account with the smaller ID first. Both threads now lock A first; one waits briefly, then runs.",
+        "With a consistent order, a circular wait can’t form."
+      ]
+    },
+    "mistakes": [
+      "Acquiring locks in different orders in different places.",
+      "Holding a lock during network or disk calls.",
+      "Using timeouts to “fix” deadlocks — they hide the bug and can leave work half-done."
+    ],
+    "takeaways": [
+      "Deadlock needs mutual exclusion, hold-and-wait, no preemption and circular wait.",
+      "A global lock order prevents circular wait.",
+      "Keep critical sections small and free of slow calls."
+    ]
+  },
+  "memory": {
+    "definition": "A **memory model** defines when a write made by one thread becomes visible to other threads. **Atomic** operations happen as one indivisible step. Without proper synchronization, compilers and CPUs may reorder operations, so code that looks correct can fail on multi-core machines.",
+    "origin": "Leslie Lamport defined sequential consistency — the intuitive “one global order” model — in 1979. Java got a precise memory model with JSR-133 in 2004, and C and C++ followed with the C11/C++11 memory model (2011), developed largely by Hans Boehm and Sarita Adve.",
+    "explain": [
+      "To run faster, compilers reorder instructions and CPUs keep writes in per-core buffers. On a single thread you never notice, because the result is the same. But **another thread** may see writes in a different order, or not see them at all yet.",
+      "Classic bug: thread A fills in `data` and then sets `ready = true`. Thread B loops until `ready` is true and then reads `data` — and may see `ready = true` but old `data`, because nothing forced that ordering.",
+      "**Synchronization creates order**: unlocking a lock and later locking it (in another thread), or an atomic write with **release** semantics read by an atomic read with **acquire** semantics, guarantees that everything written before the release is visible after the acquire.",
+      "**Atomic** is not the same as **correct**: `count++` on an atomic counter is safe, but “check the balance, then subtract” is two steps — another thread can act in between. Use a lock or compare-and-swap for the whole invariant."
+    ],
+    "analogy": "Posting a letter and then phoning to say “I sent it”: the call can arrive before the letter does. Synchronization is like a registered letter that guarantees the order of arrival.",
+    "example": {
+      "title": "Safely publish a configuration object",
+      "steps": [
+        "Bug: thread A builds `config` and assigns it to a plain shared field; thread B reads the field.",
+        "B may see a non-null reference to an object whose fields aren’t visible yet — half-initialized.",
+        "Fix in Java: make the field `volatile` (or use `AtomicReference`). In C++: `store(…, memory_order_release)` with `load(…, memory_order_acquire)`.",
+        "Better still: build the object fully, make it immutable, and publish it once through a synchronized handoff.",
+        "Now every field written before publishing is guaranteed visible to readers."
+      ]
+    },
+    "mistakes": [
+      "Using a plain boolean flag to signal between threads.",
+      "Assuming that if it works on your laptop, it works everywhere (ARM CPUs reorder more than x86).",
+      "Combining atomic operations without realizing the combination isn’t atomic."
+    ],
+    "takeaways": [
+      "Without synchronization, other threads may see writes late or out of order.",
+      "Locks and acquire/release atomics create visibility guarantees.",
+      "Atomic single steps don’t make multi-step invariants safe."
+    ]
+  },
+  "perf": {
+    "definition": "**Profiling** measures where a running program actually spends its time and memory. **Benchmarking** measures how fast it is under a defined, repeatable workload. Both exist so that you optimize the real bottleneck rather than a guess.",
+    "origin": "Donald Knuth’s 1974 line “premature optimization is the root of all evil” is often quoted, but his point was to measure first and then optimize the critical 3%. The gprof profiler appeared in 1982, Brendan Gregg introduced flame graphs in 2011, and Gil Tene popularized the term “coordinated omission” for a common benchmarking flaw.",
+    "explain": [
+      "Intuition about performance is often wrong. The slow part is frequently a surprise: a serialization library, a log statement, lock waiting, or a database query inside a loop.",
+      "A **CPU profiler** samples where the program is many times per second; a **flame graph** shows which call paths take the most time. Also measure memory allocation and garbage collection, I/O waits and lock contention — CPU time isn’t everything.",
+      "A good **benchmark** uses realistic data and load, warms up first (caches, JIT compilers), repeats several times, and reports **percentiles** rather than only the average.",
+      "**Coordinated omission**: many load testers send the next request only after the previous one finishes. When the server stalls, the tester stalls too, and simply doesn’t record the requests that would have been waiting — so the results look far better than reality. Send requests at a fixed rate (an open-loop test) instead."
+    ],
+    "analogy": "A doctor runs tests before operating. Optimizing without a profile is surgery based on a guess about where it hurts.",
+    "example": {
+      "title": "An endpoint got slower after a release",
+      "steps": [
+        "p99 latency went from 120 ms to 400 ms. The first guess: “the new sorting algorithm.”",
+        "A CPU profile shows sorting at 2% of the time. 60% is spent in JSON serialization of a large object.",
+        "A trace shows the release added a field containing the user’s full order history to every response.",
+        "Fix: return a summary and fetch details separately → p99 is back to 110 ms.",
+        "Add an open-loop load test at a fixed 500 requests per second to CI, so this kind of regression is caught next time."
+      ]
+    },
+    "mistakes": [
+      "Optimizing before profiling.",
+      "Microbenchmarks that the compiler optimizes away or that don’t match real usage.",
+      "Closed-loop load tests that hide queueing delay."
+    ],
+    "takeaways": [
+      "Measure first; optimize the biggest real cost.",
+      "Look at CPU, allocation, I/O, locks and percentiles.",
+      "Load test at a fixed arrival rate."
+    ]
+  },
+  "api": {
+    "definition": "An **API contract** is everything clients can rely on: endpoints, fields, types, error codes, pagination, limits and behaviour. **Compatibility** means you can change the API without breaking existing clients.",
+    "origin": "Jon Postel’s robustness principle (RFC 761, 1980) — “be conservative in what you send, liberal in what you accept” — shaped early internet protocols. Semantic Versioning (semver.org, by Tom Preston-Werner, around 2010) standardized signalling breaking changes. Google engineers call the observation that every visible behaviour will be depended on by somebody “Hyrum’s Law”.",
+    "explain": [
+      "Once clients use an API, you no longer control their code. Mobile apps may run versions that are years old. Any change that breaks their expectations becomes an outage for them.",
+      "**Usually safe**: adding a new endpoint, adding an optional request field, adding a response field (if clients ignore unknown fields). **Breaking**: removing or renaming a field, changing a type, making an optional field required, changing what an error code means.",
+      "A hidden trap: adding a new **enum value** (for example a new order status) can crash clients that handle the known values with an exhaustive switch.",
+      "Design so evolution is possible: document error formats, use cursor pagination, accept idempotency keys for writes, version deliberately, and remove things only after telemetry shows no one still uses them."
+    ],
+    "analogy": "Changing a wall socket shape: you can add a new socket next to the old one, but swapping the old one out overnight breaks every appliance plugged into it.",
+    "example": {
+      "title": "Replace `name` with `first_name` and `last_name`",
+      "steps": [
+        "Add `first_name` and `last_name` to responses and keep `name` as well. Nothing breaks.",
+        "Mark `name` as deprecated in the documentation and in a response header.",
+        "Update your own clients; use telemetry to track which client versions still read `name`.",
+        "Once usage is near zero after the agreed window (for example six months), remove `name` — or do it only in a new API version.",
+        "Contract tests in CI check that old client expectations still pass during the whole window."
+      ]
+    },
+    "mistakes": [
+      "Renaming fields in place.",
+      "Returning different error formats from different endpoints.",
+      "Assuming clients tolerate new enum values."
+    ],
+    "takeaways": [
+      "Additive changes first; removals last, with data proving they are safe.",
+      "The contract includes errors and behaviour, not just field names.",
+      "Use telemetry and contract tests during migrations."
+    ]
+  },
+  "patterns": {
+    "definition": "**Design patterns** are named, reusable solutions to common code-design problems — for example **Strategy** (swap an algorithm), **Adapter** (translate one interface to another), **Decorator** (wrap an object to add behaviour) and **Factory** (hide how objects are created).",
+    "origin": "The idea came from architect Christopher Alexander’s book A Pattern Language (1977). Gamma, Helm, Johnson and Vlissides — the “Gang of Four” — brought it to software in Design Patterns (1994), cataloguing 23 object-oriented patterns.",
+    "explain": [
+      "Patterns are a shared **vocabulary**: saying “use an adapter for the payment provider” communicates a whole design in four words.",
+      "**Strategy**: put each variation (different pricing rules, different payment providers) behind one interface and choose an implementation at runtime, instead of a growing `if/else` chain.",
+      "**Adapter**: wrap a third-party API so the rest of your code talks to your own clean interface; changing provider then touches one class. **Decorator**: wrap an object to add logging, caching or retries without changing it. **Factory**: centralize complicated construction.",
+      "Patterns are **trade-offs**, not goals. Each one adds indirection. Introduce one when a real variation exists (two payment providers today), not because one might appear one day."
+    ],
+    "analogy": "A travel plug adapter lets your laptop charger fit a foreign socket without rewiring either one — that is literally the Adapter pattern.",
+    "example": {
+      "title": "Support two payment providers",
+      "steps": [
+        "Define `PaymentGateway` with `charge(amount, idempotency_key)`.",
+        "Write `StripeAdapter` and `AdyenAdapter`, each translating the call and its errors into your own types.",
+        "Checkout code receives a `PaymentGateway` (strategy) and never mentions a provider by name.",
+        "Wrap the gateway in a `RetryingGateway` decorator that adds bounded retries using the same idempotency key.",
+        "Adding a third provider now means one new adapter class and no changes to checkout."
+      ]
+    },
+    "mistakes": [
+      "Adding factories and interfaces for things that have only one implementation.",
+      "Applying patterns to show off rather than to solve a present problem.",
+      "Letting provider-specific errors leak through an adapter."
+    ],
+    "takeaways": [
+      "Patterns are shared names for proven designs.",
+      "Use them where variation actually exists.",
+      "Every abstraction has a cost in indirection."
+    ]
+  },
+  "testing": {
+    "definition": "**Testing** checks that code does what it should. **Unit tests** check small pieces in isolation; **integration tests** check pieces working together with real dependencies such as a database; **property-based tests** generate many random inputs and check that a rule (an invariant) always holds.",
+    "origin": "Kent Beck popularized test-driven development in Test-Driven Development: By Example (2002). Koen Claessen and John Hughes created QuickCheck for Haskell in 2000, the first property-based testing tool; Python’s Hypothesis is a popular descendant. Mike Cohn described the “test pyramid” in 2009.",
+    "explain": [
+      "**Unit tests** are fast and pinpoint failures, but replacing every dependency with a mock (a fake object) can hide real problems — a mock database never deadlocks or violates a constraint.",
+      "**Integration tests** use a real database or service (often in a container). They are slower but catch transaction bugs, SQL mistakes and serialization issues.",
+      "**Property-based tests** state a rule — “reversing a list twice gives the original”, “sold never exceeds stock” — and the tool tries hundreds of random inputs. When one fails, it **shrinks** the input to the smallest failing example.",
+      "Test **failure paths** on purpose: timeouts, retries, duplicate messages, crashes between two steps. That is where production bugs live, and happy-path tests never reach them."
+    ],
+    "analogy": "Checking a new car: unit tests check each part on the bench, integration tests drive the assembled car, and property tests let a thousand random drivers try it to see whether any of them can make the brakes fail.",
+    "example": {
+      "title": "Property test for a ticket-booking function",
+      "steps": [
+        "Invariant: tickets sold never exceed stock, and each successful booking reduces stock by exactly 1.",
+        "The tool generates random sequences of bookings and cancellations, including concurrent ones.",
+        "It finds a failure, then shrinks it to: stock = 1, two bookings at the same time → both succeed.",
+        "Cause: “check stock” and “decrement stock” were separate queries. Fix: one conditional `UPDATE … WHERE stock > 0`.",
+        "The property test stays in the suite, so the bug can’t return unnoticed."
+      ]
+    },
+    "mistakes": [
+      "Testing only the happy path.",
+      "Mocking everything, so tests pass while the real integration is broken.",
+      "Tests coupled to implementation details, which break on every refactor."
+    ],
+    "takeaways": [
+      "Unit for logic, integration for real dependencies, properties for invariants.",
+      "Deliberately test failures and retries.",
+      "Turn every bug you fix into a test."
+    ]
+  },
+  "review": {
+    "definition": "**Code review** is when another engineer reads a change before it is merged, to catch bugs, improve clarity and share knowledge about the code.",
+    "origin": "Michael Fagan formalized software inspections at IBM in 1976 — structured meetings that found many defects before testing. Lightweight, tool-based review (pull requests) became standard with platforms such as GitHub (2008), and companies like Google require review for every change.",
+    "explain": [
+      "Review catches bugs that tests miss, spreads knowledge so more than one person understands each part of the system, and keeps the code consistent.",
+      "**Review in priority order**: (1) correctness — does it do the right thing, including on failures? (2) security and data safety; (3) compatibility — does it break clients, migrations or rollbacks? (4) tests — do they cover the risky parts? (5) clarity and design; (6) style, ideally handled automatically by linters.",
+      "Good comments are **specific and actionable**: describe the concrete failure scenario and suggest a fix. “If this request times out after the charge succeeded, the retry charges again — can we pass the idempotency key?” is far more useful than “retry logic looks wrong.”",
+      "Small changes get much better reviews than huge ones. As an author, explain the *why* in the description and point out the risky parts."
+    ],
+    "analogy": "A second pilot running the pre-flight checklist: not because the first pilot is incompetent, but because two sets of eyes catch what one misses.",
+    "example": {
+      "title": "Reviewing a change that adds retries",
+      "steps": [
+        "The change: “retry payment calls up to 3 times on error.”",
+        "Correctness: is the payment call idempotent? Not yet → a retry after a timeout could double-charge.",
+        "Load: are there retries at other layers too? Yes, the client retries 3 times → 9 calls per click.",
+        "Timeouts: does the total retry time fit within the request deadline?",
+        "First comment: the double-charge scenario plus a suggested fix (an idempotency key). Naming nitpicks come last, or not at all."
+      ]
+    },
+    "mistakes": [
+      "Burying a critical bug among twenty style nitpicks.",
+      "Approving huge changes without really reading them.",
+      "Vague comments with no concrete scenario or suggestion."
+    ],
+    "takeaways": [
+      "Correctness and safety first, style last.",
+      "Explain the concrete failure and propose a fix.",
+      "Keep changes small and well described."
+    ]
+  },
+  "debug": {
+    "definition": "**Debugging** is finding and fixing the cause of unexpected behaviour. Done well, it is the scientific method applied to code: observe, form a hypothesis, test it, and narrow down until the cause is proven.",
+    "origin": "In 1947 operators of the Harvard Mark II, in Grace Hopper’s team, found a moth trapped in a relay and taped it into the logbook as the “first actual case of bug being found” — though engineers, including Thomas Edison, had called defects “bugs” long before. Andreas Zeller’s book Why Programs Fail (2005) described systematic debugging.",
+    "explain": [
+      "Random changes (“let’s restart it, let’s bump the version”) waste time and can hide the problem. Systematic debugging is faster.",
+      "**1. Reproduce** the problem, or at least bound it: which users, which versions, since when? **2. Gather evidence**: errors, logs, metrics, traces, recent changes. **3. Form a hypothesis** that can be proven wrong: “the cache returns stale prices after a deploy.” **4. Test it** with an experiment that could fail.",
+      "**Narrow down** by halving: `git bisect` finds the bad commit by binary search; disabling half the components finds the faulty one. Compare a working case with a failing case and look for the difference.",
+      "In production, **mitigate first** (roll back, switch off the feature flag) to stop user harm, then investigate. Fix the root cause, verify the fix, and add a test or alert so it can’t return silently."
+    ],
+    "analogy": "A detective doesn’t arrest the first person who walked past. They collect evidence, form a theory, and look for proof that could rule it out.",
+    "example": {
+      "title": "Memory keeps growing in a service",
+      "steps": [
+        "Symptom: memory climbs steadily and the service restarts every 6 hours. It started after Tuesday’s release.",
+        "The release is a lead, not proof. Take two heap snapshots an hour apart and compare them.",
+        "Objects that grew: 2 million `RequestContext` objects, kept alive by a static listener list.",
+        "Hypothesis: a new feature registers a listener per request and never removes it. Test: one request adds one listener ✓.",
+        "Fix: unregister in a `finally` block; add a test that asserts the listener count stays flat; memory is now stable."
+      ]
+    },
+    "mistakes": [
+      "Changing several things at once, so you don’t know which one helped.",
+      "Treating correlation (“it started after the deploy”) as proof.",
+      "Declaring it fixed without checking that the symptom is gone."
+    ],
+    "takeaways": [
+      "Reproduce → evidence → falsifiable hypothesis → experiment.",
+      "Halve the search space (bisect).",
+      "Mitigate first in production; fix the root cause, then prevent a repeat."
+    ]
+  },
+  "network": {
+    "definition": "**TCP** delivers a reliable, ordered stream of bytes between two computers over an unreliable network. **HTTP** is the request–response protocol of the web that runs on top of it. Opening a new connection is costly, so clients **reuse** connections.",
+    "origin": "Vint Cerf and Bob Kahn designed TCP in 1974. Tim Berners-Lee created HTTP in 1991. HTTP/2 (2015) allowed many requests over one connection; QUIC (standardized in 2021) and HTTP/3 (2022) moved HTTP onto UDP to avoid TCP’s head-of-line blocking.",
+    "explain": [
+      "The internet loses, duplicates and reorders packets. TCP numbers every byte, resends lost packets and puts everything back in order, so the application sees a clean stream.",
+      "Setting up a connection costs round trips: TCP’s handshake takes 1 round trip and TLS (encryption) usually 1 more. Between continents at 100 ms each, that is about 200 ms before the first byte of the request — so **connection pooling and keep-alive** matter enormously.",
+      "**HTTP/2** sends many requests at once over one TCP connection. But TCP delivers bytes strictly in order, so one lost packet stalls *every* request on that connection until it is resent — **head-of-line blocking**. **HTTP/3** uses QUIC, where each stream is independent.",
+      "Reliable delivery is not application success. TCP can confirm the bytes arrived while the server crashed before handling them — so you still need timeouts, retries and idempotency."
+    ],
+    "analogy": "TCP is like sending a book one numbered page at a time by post: the receiver reorders the pages and asks for missing ones. Reusing a connection is like keeping a phone call open instead of redialling for every sentence.",
+    "example": {
+      "title": "Why the first request to an API is slow",
+      "steps": [
+        "Round-trip time to the API: 80 ms.",
+        "DNS lookup ≈ 20 ms, TCP handshake = 80 ms, TLS 1.3 handshake = 80 ms. The request and response take another 80 ms plus server time.",
+        "First request ≈ 260 ms; a following request on the same connection ≈ 80 ms.",
+        "A client that opens a new connection for every call pays roughly 3× the latency, and burns server CPU on handshakes.",
+        "Fix: a shared HTTP client with a connection pool and keep-alive."
+      ]
+    },
+    "mistakes": [
+      "Creating a new HTTP client (and connection) per request.",
+      "Treating a TCP acknowledgement as proof the request was processed.",
+      "Assuming HTTP/2 removes all head-of-line blocking."
+    ],
+    "takeaways": [
+      "TCP gives reliable ordered bytes; HTTP rides on top.",
+      "Handshakes cost round trips — reuse connections.",
+      "Transport success is not application success."
+    ]
+  },
+  "os": {
+    "definition": "**Virtual memory** gives each process its own private address space, which the operating system maps onto physical RAM page by page (usually 4 KB pages). **Scheduling** is how the operating system decides which thread runs on which CPU core, and for how long.",
+    "origin": "Virtual memory was first built in the Atlas computer at the University of Manchester in 1962. Peter Denning’s working-set model (1968) explained why systems collapse into “thrashing” when programs’ active memory no longer fits in RAM.",
+    "explain": [
+      "Every process believes it has a large, continuous memory. A **page table** maps its virtual pages to physical frames. This isolates processes from one another and lets the OS store rarely used pages on disk.",
+      "Touching a page that isn’t in RAM causes a **page fault**. A **minor** fault is cheap (the page is already in memory and just needs mapping). A **major** fault reads from disk, and takes about 1,000× longer than a memory access or more. If the working set doesn’t fit in RAM, the system thrashes and becomes unusably slow.",
+      "**Virtual size** is not **resident** size (RSS). A process can reserve gigabytes of address space while actually using little RAM; RSS is what really counts toward memory limits.",
+      "The **scheduler** gives each runnable thread time slices. Switching threads (a **context switch**) costs microseconds and pollutes caches; thousands of busy threads spend real time just being switched. In containers, cgroup CPU and memory limits apply on top of this — exceed the memory limit and the process is killed."
+    ],
+    "analogy": "A library with a small reading room (RAM) and a big basement store (disk). Books you use often stay on your desk; asking for a basement book means a long wait — and if you need more books than fit on the desk, you spend all day fetching.",
+    "example": {
+      "title": "Latency spikes on a cache server",
+      "steps": [
+        "Symptom: p99 latency jumps from 2 ms to 300 ms several times an hour.",
+        "Metrics: RSS is 15 GB on a 16 GB machine; major page faults spike at the same moments; swap is in use.",
+        "Diagnosis: the working set no longer fits in RAM, so the OS is swapping pages to disk.",
+        "Fix: limit the cache to 10 GB, leave headroom for the OS and file cache, and disable swap for this latency-sensitive service.",
+        "Add alerts for major-fault rate and RSS approaching the container’s memory limit."
+      ]
+    },
+    "mistakes": [
+      "Reading virtual size as actual memory use.",
+      "Running memory right up to the limit with no headroom.",
+      "Creating far more busy threads than cores."
+    ],
+    "takeaways": [
+      "Page tables map virtual pages to RAM; major faults hit the disk.",
+      "Watch RSS, major faults and swap.",
+      "Context switches and container limits have real costs."
+    ]
+  },
+  "security-code": {
+    "definition": "**Secure coding** means writing code that resists common attacks: treating every input as untrusted data, never letting it be run as code (SQL, HTML, shell commands), and checking permissions on every action.",
+    "origin": "SQL injection was first publicly documented in 1998 by Jeff Forristal (“rain.forest.puppy”) in Phrack magazine. The OWASP foundation, started in 2001, publishes the widely used Top 10 list of web application risks.",
+    "explain": [
+      "Most injection attacks have the same root cause: building code by **gluing strings together** with user input. If a user can type a quote mark that closes your string, they can add their own code.",
+      "**SQL injection**: `\"SELECT * FROM users WHERE name = '\" + name + \"'\"` with name = `' OR '1'='1` returns every user. Fix: **parameterized queries**, where the database receives the query and the data separately, so data can never be run as SQL.",
+      "**Cross-site scripting (XSS)**: putting user input into HTML without escaping lets attackers run JavaScript in other users’ browsers. Fix: escape output **for its context** (HTML text, attribute, URL and JavaScript need different escaping) — modern template engines do this by default. Similar rules apply to shell commands and file paths.",
+      "Also: validate input on the **server** (client checks are easily bypassed), check authorization for every resource, avoid unsafe deserialization of untrusted data, and keep secrets out of code, logs and Git — use a secret manager and rotate keys."
+    ],
+    "analogy": "A bank form with a box for “amount”. If staff did whatever was written in the box, someone would write “and transfer everything to me”. A parameterized query treats the box strictly as a number, whatever is written in it.",
+    "example": {
+      "title": "Fix an injectable login lookup",
+      "steps": [
+        "Vulnerable: `cursor.execute(f\"SELECT id FROM users WHERE email = '{email}'\")`.",
+        "Attack input: `x' OR '1'='1` → the query becomes `… WHERE email = 'x' OR '1'='1'` → returns the first user, often an admin.",
+        "Fix: `cursor.execute(\"SELECT id FROM users WHERE email = %s\", (email,))`. The driver sends the email as data only.",
+        "Add a test that feeds this exact attack string and expects no match.",
+        "Search the codebase for any other SQL built with string formatting."
+      ]
+    },
+    "mistakes": [
+      "Escaping by hand instead of using parameters.",
+      "Using the same escaping for every context.",
+      "Relying on client-side validation, or committing secrets to Git."
+    ],
+    "takeaways": [
+      "Never build code (SQL, HTML, shell) by concatenating input.",
+      "Parameterize queries; escape output for its context.",
+      "Validate and authorize on the server; keep secrets in a secret store."
+    ]
+  }
+}

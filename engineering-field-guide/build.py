@@ -190,6 +190,16 @@ custom_file=R/'content'/'custom.json'
 if custom_file.exists():
     items.extend(json.loads(custom_file.read_text()))
 
+# Full lessons: definition → origin → explanation → analogy → worked example → mistakes → takeaways.
+by_id={i['id']:i for i in items}
+LESSON_KEYS={'definition','origin','explain','analogy','example','mistakes','takeaways'}
+for lesson_file in sorted((R/'content'/'lessons').glob('*.json')):
+    for lid,lesson in json.loads(lesson_file.read_text()).items():
+        assert lid in by_id,(lesson_file.name,lid)
+        assert LESSON_KEYS<=set(lesson),(lid,LESSON_KEYS-set(lesson))
+        assert lesson['example'].get('title') and lesson['example'].get('steps'),lid
+        by_id[lid]['lesson']=lesson
+
 # Export and validate content.
 import sys, inspect, copy
 sys.path.insert(0,str(R/'practice'))

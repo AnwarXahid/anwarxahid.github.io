@@ -32,6 +32,26 @@ describe('Engineering Field Guide curriculum', () => {
   });
 });
 
+describe('Core Recap lessons', () => {
+  const theory = new Set(['System design', 'Databases', 'Algorithms', 'Coding & engineering']);
+  it('gives every theory note a full lesson: definition, origin, explanation, analogy, worked example, mistakes, takeaways', () => {
+    for (const item of library.items.filter((i) => theory.has(i.section))) {
+      const lesson = (item as { lesson?: Record<string, unknown> }).lesson as
+        | { definition: string; origin: string; explain: string[]; analogy: string; example: { title: string; steps: string[] }; mistakes: string[]; takeaways: string[] }
+        | undefined;
+      expect(lesson, item.id).toBeDefined();
+      expect(lesson!.definition.length, item.id).toBeGreaterThan(60);
+      expect(lesson!.origin.length, item.id).toBeGreaterThan(60);
+      expect(lesson!.explain.length, item.id).toBeGreaterThanOrEqual(3);
+      expect(lesson!.analogy, item.id).toBeTruthy();
+      expect(lesson!.example.steps.length, item.id).toBeGreaterThanOrEqual(4);
+      expect(lesson!.mistakes.length, item.id).toBeGreaterThanOrEqual(2);
+      expect(lesson!.takeaways.length, item.id).toBeGreaterThanOrEqual(3);
+      expect(JSON.stringify(lesson), item.id).not.toMatch(/<script\b/i);
+    }
+  });
+});
+
 describe('Core Recap review scheduler', () => {
   it('climbs the box ladder on success and resets on a lapse', async () => {
     const { schedule, enroll, isDue, statusFor, addDays } = await import('../src/features/engineering/srs');

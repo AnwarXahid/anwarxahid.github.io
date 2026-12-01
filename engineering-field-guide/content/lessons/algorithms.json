@@ -1,0 +1,734 @@
+{
+  "arrays": {
+    "definition": "A **prefix sum** array stores running totals: `P[i]` is the sum of the first i elements. With it, the sum of any range of the original array takes one subtraction instead of a loop.",
+    "origin": "Running totals are as old as bookkeeping. In computer science, Ladner and Fischer studied “parallel prefix computation” in 1980 and Guy Blelloch popularized the parallel scan in 1990; the two-dimensional version, the summed-area table, was introduced to computer graphics by Frank Crow in 1984.",
+    "explain": [
+      "An **array** stores items side by side in memory, so reading item i is instant (O(1)) and scanning in order is very fast. Many problems ask about **ranges** of an array: “what is the total from index l to index r?”",
+      "Answering by looping costs O(n) per question. With 100,000 questions on a 100,000-element array, that is 10 billion steps.",
+      "Instead, build the prefix array once: `P[0] = 0` and `P[i+1] = P[i] + a[i]`. Then **sum(l..r) = P[r+1] − P[l]**: the total up to r, minus the total before l. Building takes O(n); each question takes O(1).",
+      "The same idea combined with a hash map finds subarrays with a target sum: if `P[j] − P[i] = k`, then the elements between i and j sum to k. If the array changes often, use a Fenwick or segment tree instead, because one change would force you to rebuild every later prefix."
+    ],
+    "analogy": "Car odometer readings: to know how far you drove between Tuesday and Friday, subtract Tuesday morning’s reading from Friday evening’s. You don’t add up each day’s trips.",
+    "example": {
+      "title": "Range sums on a = [3, 2, 4, 1, 5]",
+      "steps": [
+        "Build P: [0, 3, 5, 9, 10, 15]. Each value is the previous one plus the next element.",
+        "Sum of indices 1..3 (2 + 4 + 1) = P[4] − P[1] = 10 − 3 = **7**. ✓",
+        "Sum of indices 0..4 = P[5] − P[0] = **15**. ✓",
+        "Sum of index 2 alone = P[3] − P[2] = 9 − 5 = **4**. ✓",
+        "Each answer takes one subtraction, however long the range."
+      ],
+      "code": "def build_prefix(a):\n    p = [0]\n    for x in a:\n        p.append(p[-1] + x)\n    return p\n\ndef range_sum(p, l, r):   # inclusive l..r\n    return p[r + 1] - p[l]"
+    },
+    "mistakes": [
+      "Off-by-one errors: P has n + 1 entries, and the formula uses P[r+1] − P[l].",
+      "Rebuilding the prefix array after every update instead of using a Fenwick tree.",
+      "Integer overflow in languages with fixed-size integers on long arrays."
+    ],
+    "takeaways": [
+      "O(n) to build, O(1) per range-sum question.",
+      "sum(l..r) = P[r+1] − P[l].",
+      "Prefix sums + hash map solve “subarray sums to k”."
+    ]
+  },
+  "hashmap": {
+    "definition": "A **hash table** (hash map, dictionary) stores key–value pairs and finds a key in about **constant time** on average. It turns the key into an array position with a **hash function**.",
+    "origin": "Hans Peter Luhn described hashing with chaining in an internal IBM memo in January 1953. In 1954 Gene Amdahl, Elaine McGraw and Arthur Samuel at IBM developed open addressing. Today hash tables power Python’s `dict`, Java’s `HashMap` and JavaScript objects.",
+    "explain": [
+      "A hash function turns a key (“alice”) into a number. Take that number modulo the array size and you get a **bucket** index. To look up the key, hash it again and go straight to that bucket — no searching through all keys.",
+      "Two keys can land in the same bucket: a **collision**. **Chaining** keeps a small list in each bucket; **open addressing** tries the next free slot. With a good hash function, buckets stay short.",
+      "The **load factor** is items ÷ buckets. When it gets too high (often around 0.75), the table grows — usually doubling — and re-inserts every item. Because doubling is rare, inserts stay O(1) on average (amortized).",
+      "The trade-off: no ordering. A hash table can’t give you “the next key after x” or the keys in sorted order — use a sorted tree for that. In interviews, the hash map is the standard way to remember “what have I seen so far?”"
+    ],
+    "analogy": "A cloakroom: you hand over your coat and get ticket 47; to collect it, the attendant goes straight to hook 47 instead of searching every coat.",
+    "example": {
+      "title": "Two Sum: find two numbers adding to 9 in [2, 7, 11, 15]",
+      "steps": [
+        "Walk the list and keep a map from number → index of the numbers already seen.",
+        "i = 0, value 2: we need 9 − 2 = 7. Is 7 in the map? No. Store {2: 0}.",
+        "i = 1, value 7: we need 9 − 7 = 2. 2 is in the map, at index 0 → answer **(0, 1)**.",
+        "One pass with O(1) lookups: O(n) total, instead of checking all pairs in O(n²)."
+      ],
+      "code": "def two_sum(nums, target):\n    seen = {}                      # value -> index\n    for i, x in enumerate(nums):\n        if target - x in seen:\n            return seen[target - x], i\n        seen[x] = i"
+    },
+    "mistakes": [
+      "Using mutable objects (like lists) as keys — if a key changes after insertion, it can’t be found again.",
+      "Forgetting that worst-case lookup can be O(n) with a bad hash or deliberately crafted keys.",
+      "Using a hash map when you need sorted order or range queries."
+    ],
+    "takeaways": [
+      "Average O(1) insert, lookup and delete.",
+      "Collisions are handled by chaining or probing; the table resizes as it fills.",
+      "No ordering — use a tree when you need sorted keys."
+    ]
+  },
+  "window": {
+    "definition": "The **sliding window** technique processes a contiguous range of an array or string by moving its two ends forward, updating a running summary as elements enter and leave — instead of recomputing every possible range from scratch.",
+    "origin": "The name echoes the sliding window that network protocols such as TCP (designed in the 1970s) use to track which packets are in flight. As an algorithm pattern it became standard through programming contests and interview preparation.",
+    "explain": [
+      "Many problems ask for the best **contiguous** piece: the longest substring with no repeated letters, the smallest subarray with sum ≥ k, the maximum sum of any 3 consecutive days. Checking every start and end is O(n²) or worse.",
+      "Keep two indices, `left` and `right`, that define the current window, plus a summary of what’s inside (a sum, a count of each letter). Move `right` forward to grow the window; move `left` forward to shrink it.",
+      "**Fixed-size** window: add the new element and remove the one that falls off the back — O(1) per step. **Variable-size** window: grow until the window becomes invalid, then shrink from the left until it is valid again.",
+      "It works because each index enters the window once and leaves it once, so the whole scan is O(n). The catch: shrinking must always move you toward validity. With negative numbers, shrinking a sum window might make the sum *bigger*, so the technique breaks — use prefix sums instead."
+    ],
+    "analogy": "Reading a long sentence through a cardboard frame: slide the right edge to show the next word and the left edge to hide the oldest one, instead of re-reading the sentence from the start each time.",
+    "example": {
+      "title": "Longest substring without repeated letters in “abcabcbb”",
+      "steps": [
+        "right moves over a, b, c → window “abc”, length 3 (best = 3).",
+        "right reaches the second “a”: “a” is already inside. Move left past the old “a” → window “bca”.",
+        "Continue: “cab”, then “abc” — still length 3.",
+        "At the “b”s the window shrinks to “cb”, then to “b”.",
+        "Answer: **3**. Each letter entered and left the window at most once → O(n)."
+      ],
+      "code": "def longest_unique(s):\n    last = {}            # letter -> last index seen\n    left = best = 0\n    for right, ch in enumerate(s):\n        if ch in last and last[ch] >= left:\n            left = last[ch] + 1     # jump past the repeat\n        last[ch] = right\n        best = max(best, right - left + 1)\n    return best"
+    },
+    "mistakes": [
+      "Using a variable window when shrinking doesn’t reliably restore validity (for example with negative numbers).",
+      "Forgetting to update the summary when the left edge moves.",
+      "Off-by-one when computing the window length (right − left + 1)."
+    ],
+    "takeaways": [
+      "For best contiguous subarray or substring problems.",
+      "Each element enters and leaves once → O(n).",
+      "Requires that shrinking moves the window toward validity."
+    ]
+  },
+  "pointers": {
+    "definition": "The **two-pointer** technique walks two indices through a sequence — often from both ends toward the middle — and at each step uses a comparison to safely rule out a whole group of candidates.",
+    "origin": "Tony Hoare’s partition step in Quicksort (1959–61) is a classic early use: one index moves from each end, swapping elements until they meet. The same idea underlies merging two sorted lists, which dates back to early sorting on punched cards and tapes.",
+    "explain": [
+      "Checking all pairs in an array costs O(n²). If the array is **sorted**, a single comparison can eliminate many pairs at once.",
+      "Example: find two numbers in a sorted array that add up to a target. Put `left` at the smallest number and `right` at the largest.",
+      "If the sum is **too small**, no pair using the current left number can work — even its biggest partner is too small — so move `left` right. If the sum is **too big**, no pair using the current right number can work, so move `right` left. Each step removes a candidate for good.",
+      "Each pointer moves at most n times, so the scan is O(n). Variations: a slow and a fast pointer (removing duplicates, finding a cycle in a linked list), and one pointer per list when merging."
+    ],
+    "analogy": "Two friends looking for a pair of items that cost exactly $20 in a price-sorted shop: one starts at the cheapest shelf, one at the most expensive, and they walk toward each other depending on whether the total is too low or too high.",
+    "example": {
+      "title": "Sorted [1, 3, 4, 6, 9], target 10",
+      "steps": [
+        "left → 1, right → 9: sum 10. Found **(1, 9)**.",
+        "Try target 7 instead. 1 + 9 = 10, too big → move right to 6.",
+        "1 + 6 = 7 → found **(1, 6)**.",
+        "Try target 13: 1 + 9 = 10, too small → left to 3; 3 + 9 = 12, too small → left to 4; 4 + 9 = 13 → found **(4, 9)**.",
+        "At most n steps in total, because each step moves one pointer inward."
+      ],
+      "code": "def pair_with_sum(a, target):   # a must be sorted\n    left, right = 0, len(a) - 1\n    while left < right:\n        s = a[left] + a[right]\n        if s == target:\n            return a[left], a[right]\n        if s < target:\n            left += 1\n        else:\n            right -= 1\n    return None"
+    },
+    "mistakes": [
+      "Using it on unsorted data, where the elimination argument doesn’t hold.",
+      "Not being able to explain *why* moving a pointer is safe — that proof is the whole technique.",
+      "Infinite loops when neither pointer moves."
+    ],
+    "takeaways": [
+      "Sorted order lets one comparison rule out many pairs.",
+      "Each pointer moves at most n times → O(n).",
+      "Know the reason each move is safe."
+    ]
+  },
+  "binary": {
+    "definition": "**Binary search** finds a target — or a boundary — in a sorted range by checking the middle and discarding the half that can’t contain the answer, so it needs only about log₂(n) steps.",
+    "origin": "John Mauchly gave the first recorded description in the 1946 Moore School Lectures. Writing it correctly proved surprisingly hard: Jon Bentley reported that about 90% of professional programmers he tested produced buggy versions, and in 2006 Joshua Bloch revealed an overflow bug in Java’s own binary search that had gone unnoticed for nine years.",
+    "explain": [
+      "Each step halves the range: 1,000,000 → 500,000 → … → 1 in about **20 steps**. That is O(log n).",
+      "Beyond “is x in this sorted array?”, binary search finds **boundaries**. If a yes/no question is “no, no, no, …, yes, yes, yes” across the range — the answer only switches once — you can find the first “yes” by binary search. This is called searching on a **monotone predicate**.",
+      "This unlocks “binary search on the answer”: find the minimum ship capacity, the smallest speed or the shortest time that is enough. Checking whether a guess works is often easy; binary search finds the smallest guess that works.",
+      "To avoid off-by-one bugs, keep an **invariant**, for example “the answer is always in [lo, hi]”, and make sure every step shrinks the range while keeping it true."
+    ],
+    "analogy": "Guessing a number between 1 and 100 with “higher or lower” hints: start at 50, then 25 or 75, and you always win within 7 guesses.",
+    "example": {
+      "title": "Smallest ship capacity to deliver weights [3, 2, 2, 4, 1, 4] in 3 days",
+      "steps": [
+        "The capacity must be at least the heaviest package (4) and at most the total (16). Search in [4, 16].",
+        "Predicate: “can capacity c ship everything in ≤ 3 days?” — false for small c, true from some point on.",
+        "Try c = 10: days = [3,2,2] [4,1,4] → 2 days ✓. Search [4, 10].",
+        "Try c = 7: [3,2,2] [4,1] [4] → 3 ✓. Search [4, 7]. Try c = 5: [3,2] [2] [4,1] [4] → 4 ✗. Search [6, 7].",
+        "Try c = 6: [3,2] [2,4] [1,4] → 3 ✓ → answer **6**."
+      ],
+      "code": "def first_true(lo, hi, ok):     # smallest x in [lo, hi] with ok(x)\n    while lo < hi:\n        mid = (lo + hi) // 2\n        if ok(mid):\n            hi = mid          # mid works; answer is mid or left of it\n        else:\n            lo = mid + 1      # mid fails; answer is to the right\n    return lo"
+    },
+    "mistakes": [
+      "Infinite loops from `lo = mid` when the range has two elements.",
+      "Overflow from `(lo + hi) / 2` in fixed-size integer languages — use `lo + (hi - lo) / 2`.",
+      "Using it when the predicate isn’t monotone, so the answer can’t be found by halving."
+    ],
+    "takeaways": [
+      "Halving gives O(log n).",
+      "Search for the boundary where a yes/no answer switches.",
+      "State the invariant and make every step shrink the range."
+    ]
+  },
+  "heap": {
+    "definition": "A **heap** is a tree-shaped structure where every parent is smaller than (min-heap) or larger than (max-heap) its children. That makes the smallest (or largest) item always available at the top, and adding or removing an item takes O(log n).",
+    "origin": "J. W. J. Williams invented the binary heap in 1964 as the basis of heapsort; Robert Floyd published a faster way to build a heap in the same year. Heaps are the standard implementation of **priority queues**, used in Dijkstra’s algorithm, operating-system schedulers and Python’s `heapq`.",
+    "explain": [
+      "A binary heap is stored in a plain array: the children of index i are at 2i + 1 and 2i + 2. No pointers are needed, and the tree is always as compact as possible.",
+      "**Push**: put the new item at the end, then swap it upward while it is smaller than its parent (sift up). **Pop**: take the root, move the last item to the root, then swap it downward with its smaller child until the order is restored (sift down). Each takes at most the tree’s height: O(log n).",
+      "**Peek** at the minimum is O(1): it is always at index 0. But a heap is *not* sorted — finding an arbitrary item or listing everything in order is slow.",
+      "**Top-k trick**: to keep the k largest items from a huge stream, use a **min-heap of size k**. Its root is the smallest of your current top k; when a new item is bigger than the root, replace the root. Cost: O(n log k), with memory for only k items."
+    ],
+    "analogy": "A hospital emergency room: patients aren’t kept fully sorted, but the most urgent case is always at the front, and new arrivals quickly find their place.",
+    "example": {
+      "title": "Keep the 3 largest numbers from the stream 5, 1, 8, 3, 9, 2",
+      "steps": [
+        "Push 5, 1, 8 → min-heap holds {1, 5, 8}; root = 1.",
+        "3 arrives: 3 > root 1 → replace → {3, 5, 8}.",
+        "9 arrives: 9 > 3 → replace → {5, 8, 9}.",
+        "2 arrives: 2 < root 5 → ignore.",
+        "Top 3 = **{5, 8, 9}**, and the root (5) is the 3rd-largest — the answer to “kth largest”."
+      ],
+      "code": "import heapq\n\ndef top_k(stream, k):\n    heap = []\n    for x in stream:\n        if len(heap) < k:\n            heapq.heappush(heap, x)\n        elif x > heap[0]:\n            heapq.heapreplace(heap, x)   # pop root, push x\n    return sorted(heap, reverse=True)"
+    },
+    "mistakes": [
+      "Expecting the heap array to be sorted.",
+      "Using a max-heap of size n for top-k when a min-heap of size k is enough.",
+      "Forgetting that Python’s `heapq` is a min-heap (push negated values for a max-heap)."
+    ],
+    "takeaways": [
+      "O(1) peek, O(log n) push and pop.",
+      "Stored in an array: children at 2i + 1 and 2i + 2.",
+      "Min-heap of size k keeps the top k."
+    ]
+  },
+  "selection": {
+    "definition": "**Quickselect** finds the k-th smallest element of an unsorted list (for example the median) without sorting the whole list. It partitions around a pivot, like Quicksort, but only continues into the side that contains the answer — taking O(n) time on average.",
+    "origin": "Tony Hoare published it as “Find” (Algorithm 65) in 1961, alongside Quicksort. In 1973 Blum, Floyd, Pratt, Rivest and Tarjan found the “median of medians” method, which guarantees linear time even in the worst case.",
+    "explain": [
+      "Sorting the whole list costs O(n log n) just to read one position. Quickselect does less work.",
+      "Pick a **pivot**. **Partition** the list so that smaller elements are on its left and larger ones on its right. The pivot now sits exactly where it would be in sorted order — say position p.",
+      "If p equals k, you are done. If k < p, the answer is in the left part; otherwise it is in the right part. Repeat in **only that part**, throwing the other away.",
+      "On average each round keeps about half the elements: n + n/2 + n/4 + … ≈ 2n, so O(n). With consistently bad pivots (always the largest element) it degrades to O(n²); choosing the pivot at random makes that extremely unlikely."
+    ],
+    "analogy": "Finding the person of median height in a crowd: pick someone, send shorter people left and taller people right, then look only at the group that must contain the median.",
+    "example": {
+      "title": "Find the 3rd smallest (k = 2, zero-based) in [7, 2, 9, 4, 1]",
+      "steps": [
+        "Pivot 4. Partition → [2, 1] 4 [7, 9]. The pivot lands at index 2.",
+        "k = 2 equals the pivot’s index → the answer is **4**.",
+        "If we wanted k = 0 instead: recurse into [2, 1] only. Pivot 1 → [] 1 [2] → index 0 → answer 1.",
+        "We never sorted [7, 9] — that work was skipped."
+      ],
+      "code": "import random\n\ndef quickselect(a, k):          # k-th smallest, 0-based\n    pivot = random.choice(a)\n    lows   = [x for x in a if x < pivot]\n    pivots = [x for x in a if x == pivot]\n    highs  = [x for x in a if x > pivot]\n    if k < len(lows):\n        return quickselect(lows, k)\n    if k < len(lows) + len(pivots):\n        return pivot\n    return quickselect(highs, k - len(lows) - len(pivots))"
+    },
+    "mistakes": [
+      "Always taking the first element as the pivot, which is O(n²) on already-sorted input.",
+      "Partitions that handle many duplicates badly — use three groups (less, equal, greater).",
+      "Using it when you need the top k in sorted order (then use a heap or sort the k results)."
+    ],
+    "takeaways": [
+      "Partition, then recurse into one side only.",
+      "Expected O(n); worst case O(n²) unless you use median of medians.",
+      "Use for one-off order statistics like the median."
+    ]
+  },
+  "stack": {
+    "definition": "A **monotonic stack** is a stack whose elements are kept in increasing (or decreasing) order. Using it, you can find, for every element, the **next greater** or **next smaller** element in a single left-to-right pass.",
+    "origin": "The underlying problem is known as “all nearest smaller values”. The single-pass stack solution is folklore; Berkman, Schieber and Vishkin studied the problem formally in 1993, including parallel versions. It is the key to classic problems such as the largest rectangle in a histogram.",
+    "explain": [
+      "The naive way to find the next warmer day for each day is to scan forward from every day: O(n²).",
+      "Instead, scan once and keep a stack of days that are **still waiting** for a warmer day. Because a waiting day is only removed when a warmer one comes along, the temperatures in the stack are always in decreasing order from bottom to top — that is what “monotonic” means.",
+      "When a new day arrives, it is the answer for every waiting day that is colder: **pop** them and record the answer. Then push the new day, which now waits too.",
+      "Each index is pushed once and popped at most once, so the total work is O(n) even though there is a loop inside a loop. That counting argument is called amortized analysis."
+    ],
+    "analogy": "People standing in a line looking right, waiting to see someone taller than themselves. When a tall person arrives, every shorter person who was waiting finally sees them and leaves.",
+    "example": {
+      "title": "Days until a warmer day, temperatures [73, 74, 75, 71, 69, 72, 76]",
+      "steps": [
+        "Day 0 (73): stack empty → push 0.",
+        "Day 1 (74) > 73 → pop day 0, answer 1 − 0 = 1. Push 1. Day 2 (75) pops day 1 (answer 1). Push 2.",
+        "Day 3 (71) and day 4 (69) are colder → push both. Stack temperatures: 75, 71, 69 (decreasing).",
+        "Day 5 (72): pop day 4 (answer 1) and day 3 (answer 2); 75 is warmer, so stop. Push 5.",
+        "Day 6 (76): pop day 5 (answer 1) and day 2 (answer 4). Result: **[1, 1, 4, 2, 1, 1, 0]**."
+      ],
+      "code": "def days_until_warmer(t):\n    answer = [0] * len(t)\n    waiting = []                    # indices, temps decreasing\n    for i, temp in enumerate(t):\n        while waiting and t[waiting[-1]] < temp:\n            j = waiting.pop()\n            answer[j] = i - j\n        waiting.append(i)\n    return answer"
+    },
+    "mistakes": [
+      "Choosing < versus ≤ without thinking about equal values.",
+      "Storing values instead of indices, when you need distances.",
+      "Thinking the nested loop makes it O(n²)."
+    ],
+    "takeaways": [
+      "For “next greater / next smaller” questions.",
+      "The stack holds unresolved items in sorted order.",
+      "Each item is pushed and popped once → O(n)."
+    ]
+  },
+  "intervals": {
+    "definition": "**Interval problems** deal with ranges like meetings [start, end). A **sweep line** processes all start and end points in sorted order, as if a vertical line moved across a timeline, keeping a running count of what is currently active.",
+    "origin": "Michael Shamos and Dan Hoey introduced the sweep-line approach in computational geometry in 1976, and Bentley and Ottmann used it in 1979 to find line-segment intersections. Its interval form is used in calendars, resource scheduling and chip design.",
+    "explain": [
+      "Typical questions: do any meetings overlap? How many rooms do we need? Merge overlapping ranges into one.",
+      "**Sort first**. Sorting by start time puts overlapping intervals next to each other, so merging becomes a single pass: if the next interval starts before the current one ends, extend the current one; otherwise start a new one.",
+      "For “how many at once?”, turn each interval into two **events**: +1 at its start and −1 at its end. Sort all events by time and sweep, keeping a running total. The highest total you see is the peak overlap — the number of rooms needed.",
+      "Decide the **boundary rule**: is [9, 10) touching [10, 11) an overlap? With half-open intervals (the end is excluded), no — so at equal times, process ends before starts."
+    ],
+    "analogy": "A receptionist with a guest book for one day: +1 when someone enters, −1 when they leave. The highest number of people inside at any moment tells you how many chairs were needed.",
+    "example": {
+      "title": "Meetings [0,30), [5,10), [15,20), [10,15) — how many rooms?",
+      "steps": [
+        "Events: (0,+1) (30,−1) (5,+1) (10,−1) (15,+1) (20,−1) (10,+1) (15,−1).",
+        "Sort by time, ends first on ties: 0+ 5+ 10− 10+ 15− 15+ 20− 30−.",
+        "Running count: 1, 2, 1, 2, 1, 2, 1, 0.",
+        "Peak = **2 rooms**.",
+        "If starts were processed before ends at time 10, the count would briefly read 3 and overstate the answer."
+      ],
+      "code": "def rooms_needed(meetings):\n    events = []\n    for start, end in meetings:\n        events.append((start, 1))\n        events.append((end, -1))\n    events.sort()        # (t, -1) sorts before (t, +1): ends first\n    current = peak = 0\n    for _, change in events:\n        current += change\n        peak = max(peak, current)\n    return peak"
+    },
+    "mistakes": [
+      "Not sorting first.",
+      "Leaving the boundary convention (inclusive or exclusive end) unstated.",
+      "When merging, forgetting that an interval can be completely inside the current one (use the max of the ends)."
+    ],
+    "takeaways": [
+      "Sort first; overlaps become neighbours.",
+      "Sweep +1 / −1 events to find peak concurrency.",
+      "State the boundary rule explicitly."
+    ]
+  },
+  "graph": {
+    "definition": "A **graph** is a set of nodes (vertices) connected by edges. **Breadth-first search** (BFS) explores it layer by layer — all nodes 1 step away, then 2 steps, and so on. **Depth-first search** (DFS) follows one path as deep as it can before backing up.",
+    "origin": "Charles Pierre Trémaux described a depth-first method for solving mazes in the 19th century. BFS was described by Konrad Zuse in 1945 (in unpublished work) and by Edward F. Moore in 1959 for finding the shortest path through a maze; C. Y. Lee used it in 1961 to route wires on circuit boards.",
+    "explain": [
+      "Graphs model networks of any kind: friends, roads, web links, task dependencies. They are usually stored as an **adjacency list**: for each node, the list of its neighbours.",
+      "**BFS** uses a **queue**: start with the source; repeatedly take the front node and add its unvisited neighbours to the back. Nodes come out in order of distance, so the first time BFS reaches a node is along a path with the **fewest edges** — the shortest path when every edge counts the same.",
+      "**DFS** uses a **stack** (or recursion): go to a neighbour, then its neighbour, and back up only at a dead end. It is natural for exploring everything reachable, detecting cycles, and topological sorting.",
+      "Both visit each node and edge once: **O(V + E)**. Always keep a **visited** set — graphs can have cycles, and without it you would loop forever. In BFS, mark a node visited when you add it to the queue, not when you remove it, so it isn’t added twice."
+    ],
+    "analogy": "A rumour spreading: first all your direct friends hear it, then their friends, and so on — that is BFS. Exploring a cave by following one tunnel to its end before trying the next is DFS.",
+    "example": {
+      "title": "Fewest hops from A to E",
+      "steps": [
+        "Edges: A–B, A–C, B–D, C–D, D–E.",
+        "Queue: [A]. Visit A, add B and C (distance 1).",
+        "Take B: add D (distance 2). Take C: D is already visited — skip.",
+        "Take D: add E (distance 3).",
+        "Shortest path A → B → D → E: **3 hops**. DFS might find a path too, but not necessarily the shortest."
+      ],
+      "code": "from collections import deque\n\ndef hops(graph, start, goal):\n    dist = {start: 0}\n    queue = deque([start])\n    while queue:\n        node = queue.popleft()\n        if node == goal:\n            return dist[node]\n        for nxt in graph[node]:\n            if nxt not in dist:          # mark when enqueued\n                dist[nxt] = dist[node] + 1\n                queue.append(nxt)\n    return -1"
+    },
+    "mistakes": [
+      "Forgetting the visited set, which causes infinite loops on cycles.",
+      "Using BFS for shortest paths when edges have different weights.",
+      "Deep recursion in DFS overflowing the call stack on large graphs — use an explicit stack."
+    ],
+    "takeaways": [
+      "BFS = queue, layer by layer, shortest path in hops.",
+      "DFS = stack or recursion, go deep, good for structure and cycles.",
+      "Both O(V + E), with a visited set."
+    ]
+  },
+  "topo": {
+    "definition": "A **topological sort** orders the tasks of a dependency graph so that every task comes after everything it depends on. It is possible only if the graph has no cycles — that is, if it is a **DAG** (directed acyclic graph).",
+    "origin": "Arthur B. Kahn published the standard queue-based algorithm in 1962, originally for scheduling large projects. Robert Tarjan published the DFS-based method in 1976. Build tools (Make, 1976), package managers and spreadsheets all rely on it.",
+    "explain": [
+      "Model each task as a node and each “A must happen before B” as an edge A → B. The **in-degree** of a node is how many prerequisites it still has.",
+      "**Kahn’s algorithm**: put every node with in-degree 0 (no prerequisites) into a queue. Repeatedly take one out, add it to the result, and “remove” its outgoing edges by decreasing each neighbour’s in-degree. Any neighbour that reaches 0 is now ready, so it joins the queue.",
+      "If the result contains every node, it is a valid order. If some nodes never reach in-degree 0, they are stuck in a **cycle** — A needs B and B needs A — and no order exists. So the same algorithm also detects cycles.",
+      "It takes O(V + E). Often several valid orders exist; using a min-heap instead of a queue gives the alphabetically smallest one."
+    ],
+    "analogy": "Getting dressed: socks before shoes, underwear before trousers, trousers before shoes. Any order that respects those rules works; a rule like “shoes before socks” plus “socks before shoes” makes it impossible.",
+    "example": {
+      "title": "Course order: A → B, A → C, B → D, C → D",
+      "steps": [
+        "In-degrees: A = 0, B = 1, C = 1, D = 2. Ready queue: [A].",
+        "Take A → result [A]. B and C drop to 0 → queue [B, C].",
+        "Take B → result [A, B]. D drops to 1.",
+        "Take C → result [A, B, C]. D drops to 0 → queue [D].",
+        "Take D → **[A, B, C, D]**. All 4 placed, so there is no cycle."
+      ],
+      "code": "from collections import deque\n\ndef topo_order(n, edges):\n    graph = [[] for _ in range(n)]\n    indeg = [0] * n\n    for a, b in edges:              # a must come before b\n        graph[a].append(b)\n        indeg[b] += 1\n    ready = deque(i for i in range(n) if indeg[i] == 0)\n    order = []\n    while ready:\n        u = ready.popleft()\n        order.append(u)\n        for v in graph[u]:\n            indeg[v] -= 1\n            if indeg[v] == 0:\n                ready.append(v)\n    return order if len(order) == n else None   # None = cycle"
+    },
+    "mistakes": [
+      "Not checking whether every node was output, and so missing a cycle.",
+      "Reversing the edge direction (“B depends on A” is the edge A → B).",
+      "Assuming there is only one correct order."
+    ],
+    "takeaways": [
+      "Order tasks so prerequisites come first.",
+      "Kahn: repeatedly take nodes with no remaining prerequisites.",
+      "Leftover nodes mean a cycle."
+    ]
+  },
+  "shortest": {
+    "definition": "**Dijkstra’s algorithm** finds the cheapest path from one node to all others in a graph with **non-negative** edge weights (distances, times, costs). **Bellman–Ford** is slower but also handles negative weights and detects negative cycles.",
+    "origin": "Edsger W. Dijkstra designed his algorithm in 1956 — about twenty minutes of thinking at a café in Amsterdam, he later said — and published it in 1959. Richard Bellman (1958) and Lester Ford Jr. (1956) published the Bellman–Ford algorithm. Route planners in maps and internet routing protocols such as OSPF use these ideas.",
+    "explain": [
+      "BFS finds the fewest edges, but with weights the path with the fewest edges isn’t always the cheapest. A 3-road route may beat a 1-road route.",
+      "Dijkstra keeps a tentative distance for every node (start = 0, others = ∞) and a min-heap of nodes ordered by that distance. It repeatedly takes the **closest unfinished node** and marks it final.",
+      "From that node it **relaxes** each edge: if going through this node gives a neighbour a shorter distance than it currently has, update the distance and push the neighbour onto the heap.",
+      "Why the closest node is final: every other route to it would have to pass through a node that is already farther away, and with non-negative weights it can only get longer. A **negative** edge breaks that argument, so use Bellman–Ford then. With a heap, Dijkstra runs in O((V + E) log V)."
+    ],
+    "analogy": "Water poured at the start spreads through pipes at the same speed everywhere; it reaches each junction first along the shortest route, and the order in which junctions get wet is the order Dijkstra finalizes them.",
+    "example": {
+      "title": "Cheapest route from A",
+      "steps": [
+        "Edges: A→B 4, A→C 1, C→B 2, B→D 1, C→D 5.",
+        "Start: A = 0. Take A: B = 4, C = 1.",
+        "Take C (1): via C, B = 1 + 2 = 3 < 4 → update B = 3. D = 1 + 5 = 6.",
+        "Take B (3): via B, D = 3 + 1 = 4 < 6 → update D = 4.",
+        "Take D (4). Final: **A 0, C 1, B 3, D 4**. The direct A→B road (4) lost to A→C→B (3)."
+      ],
+      "code": "import heapq\n\ndef dijkstra(graph, src):            # graph[u] = [(v, w), ...]\n    dist = {src: 0}\n    heap = [(0, src)]\n    while heap:\n        d, u = heapq.heappop(heap)\n        if d > dist[u]:\n            continue                     # outdated heap entry\n        for v, w in graph[u]:\n            if d + w < dist.get(v, float('inf')):\n                dist[v] = d + w\n                heapq.heappush(heap, (d + w, v))\n    return dist"
+    },
+    "mistakes": [
+      "Running Dijkstra with negative edge weights.",
+      "Not skipping outdated heap entries (the `d > dist[u]` check).",
+      "Using Dijkstra when all weights are equal — plain BFS is simpler and faster."
+    ],
+    "takeaways": [
+      "Always expand the closest unfinished node; relax its edges.",
+      "Requires non-negative weights; otherwise use Bellman–Ford.",
+      "O((V + E) log V) with a binary heap."
+    ]
+  },
+  "union": {
+    "definition": "**Union–Find** (disjoint-set union) keeps track of which items belong to the same group. It supports two operations: **find** (which group is x in?) and **union** (merge the groups of x and y) — both in almost constant time.",
+    "origin": "Bernard Galler and Michael Fischer introduced the structure in 1964. Robert Tarjan proved in 1975 that, with path compression and union by rank, the cost per operation grows like the inverse Ackermann function — which is less than 5 for any input that could fit in the universe.",
+    "explain": [
+      "Each group is a small tree, and its root is the group’s **representative**. `parent[x]` points toward the root; a root points to itself.",
+      "**Find(x)**: follow parent pointers up to the root. **Union(x, y)**: find both roots; if they differ, attach one root under the other.",
+      "Two tricks keep the trees almost flat. **Union by size (or rank)**: attach the smaller tree under the larger one. **Path compression**: during find, point every node you passed directly to the root, so the next lookup is one step.",
+      "Typical uses: are two computers connected? How many separate groups exist? Kruskal’s minimum spanning tree (add the cheapest edge that joins two different groups). The one thing it can’t do efficiently is **split** a group apart."
+    ],
+    "analogy": "Companies merging: every employee can ask their manager, and their manager’s manager, until they reach the CEO — the CEO identifies the company. After asking once, they remember the CEO directly (path compression).",
+    "example": {
+      "title": "Connect 5 computers and answer “are they connected?”",
+      "steps": [
+        "Start: {0} {1} {2} {3} {4}, each its own root.",
+        "union(0, 1) → {0, 1}. union(3, 4) → {3, 4}.",
+        "connected(1, 4)? find(1) = 0, find(4) = 3 → different → **no**.",
+        "union(1, 3) → the roots 0 and 3 are joined → {0, 1, 3, 4}.",
+        "connected(1, 4)? Same root now → **yes**. The number of groups is now 2: {0, 1, 3, 4} and {2}."
+      ],
+      "code": "class DSU:\n    def __init__(self, n):\n        self.parent = list(range(n))\n        self.size = [1] * n\n    def find(self, x):\n        while self.parent[x] != x:\n            self.parent[x] = self.parent[self.parent[x]]  # compress\n            x = self.parent[x]\n        return x\n    def union(self, a, b):\n        ra, rb = self.find(a), self.find(b)\n        if ra == rb:\n            return False\n        if self.size[ra] < self.size[rb]:\n            ra, rb = rb, ra\n        self.parent[rb] = ra                         # small under big\n        self.size[ra] += self.size[rb]\n        return True"
+    },
+    "mistakes": [
+      "Skipping both optimizations, so trees become long chains (O(n) per find).",
+      "Comparing `parent[x]` instead of `find(x)` when checking whether two items are connected.",
+      "Trying to use it when connections are also removed."
+    ],
+    "takeaways": [
+      "find = which group; union = merge two groups.",
+      "Path compression + union by size → nearly O(1).",
+      "Great for growing connectivity; it can’t split groups."
+    ]
+  },
+  "dp": {
+    "definition": "**Dynamic programming** (DP) solves a problem by breaking it into smaller **overlapping** subproblems, solving each one only once, and storing the answers so they can be reused.",
+    "origin": "Richard Bellman developed the method at the RAND Corporation in the 1950s. He later wrote that he picked the name “dynamic programming” partly because it sounded impressive and hid the fact that he was doing mathematical research, which the US Secretary of Defense at the time disliked.",
+    "explain": [
+      "Many problems can be written recursively, but the recursion solves the same smaller question again and again. Computing Fibonacci(40) naively makes over 300 million calls, even though there are only 40 different questions.",
+      "DP stores each answer the first time it is computed. **Top-down**: write the recursion and cache results (memoization). **Bottom-up**: fill a table from the smallest subproblems upward.",
+      "A recipe for any DP problem: (1) define the **state** — what does `dp[x]` mean in words? (2) write the **recurrence** — how does `dp[x]` follow from smaller states? (3) set the **base cases**; (4) choose an order so every state is computed before it is needed; (5) say where the final **answer** is.",
+      "DP applies when the best solution is built from best solutions to subproblems (**optimal substructure**) and the subproblems repeat (**overlapping subproblems**). Without repetition it is just recursion; if one local choice is always safe, a simpler greedy algorithm may be enough."
+    ],
+    "analogy": "Climbing a staircase and counting ways to reach each step: the number of ways to reach step 10 is (ways to step 9) + (ways to step 8). You write each count on the wall as you go, instead of recounting from the bottom every time.",
+    "example": {
+      "title": "Fewest coins to make 6 with coins {1, 3, 4}",
+      "steps": [
+        "State: `dp[x]` = fewest coins that add up to x. Base case: dp[0] = 0.",
+        "Recurrence: dp[x] = 1 + min(dp[x − c]) over every coin c ≤ x.",
+        "dp[1] = 1, dp[2] = 2, dp[3] = 1 (one 3-coin), dp[4] = 1 (one 4-coin), dp[5] = 1 + min(dp[4], dp[2], dp[1]) = 2.",
+        "dp[6] = 1 + min(dp[5], dp[3], dp[2]) = 1 + 1 = **2** (3 + 3).",
+        "A greedy algorithm (take the largest coin first) gives 4 + 1 + 1 = 3 coins — wrong. DP checks every option."
+      ],
+      "code": "def min_coins(coins, amount):\n    INF = float('inf')\n    dp = [0] + [INF] * amount\n    for x in range(1, amount + 1):\n        for c in coins:\n            if c <= x and dp[x - c] + 1 < dp[x]:\n                dp[x] = dp[x - c] + 1\n    return dp[amount] if dp[amount] < INF else -1"
+    },
+    "mistakes": [
+      "Not stating in words what `dp[x]` means — most DP bugs start here.",
+      "A state that leaves out information the future depends on.",
+      "Filling the table in an order where a needed value isn’t ready yet."
+    ],
+    "takeaways": [
+      "Solve each subproblem once and reuse it.",
+      "State → recurrence → base cases → order → answer.",
+      "Needs overlapping subproblems and optimal substructure."
+    ]
+  },
+  "greedy": {
+    "definition": "A **greedy algorithm** builds a solution by repeatedly taking the choice that looks best right now, and never reconsidering it. It is correct only for problems where you can **prove** that the local best choice is always part of some best overall solution.",
+    "origin": "Famous early greedy algorithms include Huffman coding (David Huffman, 1952, written as a student term paper), Kruskal’s minimum spanning tree (1956) and Prim’s (1957). Jack Edmonds showed in 1971 that greedy algorithms are optimal exactly on a structure called a matroid.",
+    "explain": [
+      "Greedy algorithms are simple and fast — often just sort and take. The difficulty is knowing **when** they are correct.",
+      "**Interval scheduling**: to fit the most non-overlapping meetings into one room, always pick the meeting that **finishes earliest**, then skip anything that overlaps it, and repeat. This is provably optimal.",
+      "Why it works (an **exchange argument**): take any optimal schedule. Its first meeting ends no earlier than our first choice. Swap it for ours — nothing else overlaps more than before, so the schedule is still valid and still optimal. Repeat for the rest.",
+      "Tempting alternatives fail. “Shortest meeting first” or “earliest start first” both have counterexamples. When greedy fails, you usually need dynamic programming."
+    ],
+    "analogy": "Planning a day of rides at a theme park to ride as many as possible: always pick the ride that will finish soonest, which leaves the most time for the rest.",
+    "example": {
+      "title": "Most meetings: [1,4] [3,5] [0,6] [5,7] [8,9] [5,9]",
+      "steps": [
+        "Sort by end time: [1,4] [3,5] [0,6] [5,7] [5,9] [8,9].",
+        "Take [1,4]; the last end is now 4.",
+        "[3,5] starts before 4 → skip. [0,6] → skip. [5,7] starts at 5 ≥ 4 → take; the last end is now 7.",
+        "[5,9] starts before 7 → skip. [8,9] starts at 8 ≥ 7 → take.",
+        "Answer: **3 meetings**. Choosing “earliest start” would pick [0,6] first and end with only 2."
+      ],
+      "code": "def max_meetings(meetings):\n    count, last_end = 0, float('-inf')\n    for start, end in sorted(meetings, key=lambda m: m[1]):\n        if start >= last_end:\n            count += 1\n            last_end = end\n    return count"
+    },
+    "mistakes": [
+      "Using greedy without a proof or at least a counterexample search.",
+      "Picking the wrong greedy rule (shortest, earliest start).",
+      "Coin change with arbitrary coin values — greedy can fail there."
+    ],
+    "takeaways": [
+      "Take the locally best choice and never undo it.",
+      "Prove it with an exchange or “stays ahead” argument.",
+      "If you can’t prove it, consider dynamic programming."
+    ]
+  },
+  "backtrack": {
+    "definition": "**Backtracking** builds solutions one choice at a time; when a partial solution can no longer lead to a valid answer, it **undoes** the last choice and tries the next option. **Pruning** means detecting dead ends early to skip whole branches.",
+    "origin": "The American mathematician D. H. Lehmer coined the term “backtrack” in the 1950s. The eight-queens puzzle, a classic backtracking problem, was posed by Max Bezzel in 1848 and studied by Gauss; Edsger Dijkstra used it in 1972 to teach structured programming.",
+    "explain": [
+      "Think of all possible solutions as a **tree of choices**: the first choice branches, each of those branches again, and so on. Backtracking walks this tree depth-first.",
+      "The pattern is always **choose → explore → un-choose**: add a choice to the current partial solution, recurse, then remove it so the next option starts from a clean state.",
+      "Pruning is what makes it practical. In Sudoku, as soon as a digit conflicts with its row, column or box, stop — none of the millions of completions below that point can work.",
+      "Backtracking is often exponential, and when you must list every solution (all permutations, all subsets) that is unavoidable: the output itself is exponentially large. If the same state is reached through different paths, add memoization, and it becomes dynamic programming."
+    ],
+    "analogy": "Finding your way through a maze: at each fork pick a path; at a dead end, walk back to the last fork and try the next path.",
+    "example": {
+      "title": "All permutations of [1, 2, 3]",
+      "steps": [
+        "Choose 1 → choose 2 → choose 3 → record [1, 2, 3]. Un-choose 3, un-choose 2.",
+        "Choose 3 → choose 2 → record [1, 3, 2]. Back up to the start.",
+        "Choose 2 → … records [2, 1, 3] and [2, 3, 1].",
+        "Choose 3 → … records [3, 1, 2] and [3, 2, 1].",
+        "**6 permutations** = 3!. The “un-choose” steps are what keep `path` and `used` correct between branches."
+      ],
+      "code": "def permutations(nums):\n    result, path, used = [], [], [False] * len(nums)\n    def explore():\n        if len(path) == len(nums):\n            result.append(path[:])          # copy!\n            return\n        for i, x in enumerate(nums):\n            if used[i]:\n                continue\n            used[i] = True; path.append(x)  # choose\n            explore()                       # explore\n            path.pop(); used[i] = False     # un-choose\n    explore()\n    return result"
+    },
+    "mistakes": [
+      "Forgetting to undo a choice, so state leaks into the next branch.",
+      "Appending `path` itself instead of a copy, so every result ends up identical.",
+      "No pruning, which explores millions of hopeless branches."
+    ],
+    "takeaways": [
+      "Choose → explore → un-choose.",
+      "Prune as early as possible.",
+      "Repeated states → memoize, and it becomes DP."
+    ]
+  },
+  "trie": {
+    "definition": "A **trie** (prefix tree) stores strings character by character along paths from a root, so all words sharing a prefix share the same path. Looking up a word or a prefix takes time proportional to its length, not to the number of stored words. **KMP** is a related algorithm that finds a pattern inside a text in linear time.",
+    "origin": "René de la Briandais described the structure in 1959; Edward Fredkin named it “trie” in 1960, from the middle of “re**trie**val” (many people say “try” to avoid confusing it with “tree”). Knuth, Morris and Pratt published the KMP string-matching algorithm in 1977.",
+    "explain": [
+      "Each node represents a prefix. Its children are labelled with the next character, and a flag marks nodes where a complete word ends. “car”, “cart” and “cat” share the path c → a, then branch.",
+      "**Insert** and **search** walk one node per character: O(L) for a word of length L, however many words are stored.",
+      "The big win is **prefix queries**: to autocomplete “ca”, walk to that node and list everything below it. A hash table can’t do that without checking every key.",
+      "**KMP** solves a different but related problem: find “abab” inside a long text. A naive search, on a mismatch, restarts one character later and re-checks letters. KMP precomputes, for each position of the pattern, how much of it is still matched after a mismatch, so it never moves backward in the text: O(n + m)."
+    ],
+    "analogy": "A phone’s contact search: typing “Ma” narrows the list to Maria, Mark and Matt; typing “r” narrows it to Maria and Mark. Each letter you type moves one step down the tree.",
+    "example": {
+      "title": "Store car, cart, cat — then autocomplete “ca”",
+      "steps": [
+        "Insert “car”: create c → a → r, mark r as a word end.",
+        "Insert “cart”: c → a → r already exist; add t and mark it.",
+        "Insert “cat”: c → a exist; add a new branch t under a and mark it.",
+        "Autocomplete “ca”: walk c → a (2 steps), then collect the words below it: **car, cart, cat**.",
+        "Search “ca” as a whole word: the node exists but isn’t marked as a word end → not a word."
+      ],
+      "code": "class Trie:\n    def __init__(self):\n        self.root = {}\n    def insert(self, word):\n        node = self.root\n        for ch in word:\n            node = node.setdefault(ch, {})\n        node['$'] = True                 # end-of-word marker\n    def starts_with(self, prefix):\n        node = self.root\n        for ch in prefix:\n            if ch not in node:\n                return False\n            node = node[ch]\n        return True"
+    },
+    "mistakes": [
+      "Forgetting the end-of-word marker, so “ca” looks like a stored word.",
+      "Ignoring memory: one node per character can be large; compressed tries (radix trees) help.",
+      "Using a trie for plain exact lookups, where a hash set is simpler."
+    ],
+    "takeaways": [
+      "Shared prefixes share paths; lookups take O(word length).",
+      "Best for autocomplete and prefix search.",
+      "KMP: linear-time pattern search without re-reading the text."
+    ]
+  },
+  "range-tree": {
+    "definition": "A **Fenwick tree** (binary indexed tree) and a **segment tree** let you both **update** single values and **query** ranges (sum, minimum, …) of an array in O(log n) each — something a plain prefix-sum array can’t do quickly.",
+    "origin": "Boris Ryabko proposed the Fenwick structure in 1989, and Peter Fenwick independently published it in 1994 for data compression; the name comes from his paper. Segment trees come from computational geometry, introduced by Jon Bentley in 1977.",
+    "explain": [
+      "A prefix-sum array answers range sums in O(1), but changing one value means updating every prefix after it: O(n). With many updates and many queries, neither a plain array nor prefix sums is fast enough.",
+      "A **segment tree** is a binary tree over the array: each node stores the answer for a segment (the root covers everything, its children each half, down to single elements). A range query combines O(log n) nodes; an update changes one leaf and its O(log n) ancestors.",
+      "It works for any operation you can combine in pieces — sum, min, max, gcd — as long as combining is **associative** ((a ⊕ b) ⊕ c = a ⊕ (b ⊕ c)).",
+      "A **Fenwick tree** is more compact (one array of n numbers) and very short to code, using the lowest set bit of each index (`i & -i`) to jump between responsible ranges. It is ideal for prefix sums; range sums are prefix(r) − prefix(l − 1). Range minimum is easier with a segment tree."
+    ],
+    "analogy": "A company’s sales report: each team leader keeps their team’s total, each department head the department total. A new sale updates one person, their team leader and their department head — not the whole company — and any department’s total is ready instantly.",
+    "example": {
+      "title": "Live sales per minute with corrections",
+      "steps": [
+        "Array of 1,440 minute totals for today; a dashboard asks “sales from 09:00 to 11:30?” thousands of times a second.",
+        "A late payment for 09:15 arrives: `update(555, +40)` touches about log₂(1,440) ≈ 11 nodes.",
+        "Query 09:00–11:30 = `prefix(690) − prefix(539)` ≈ 22 node reads.",
+        "With a plain array, the query would add 151 numbers; with prefix sums, the update would touch about 885 entries.",
+        "For “lowest-sales minute between 09:00 and 11:30”, use a segment tree storing minimums."
+      ],
+      "code": "class Fenwick:\n    def __init__(self, n):\n        self.tree = [0] * (n + 1)       # 1-based\n    def update(self, i, delta):\n        i += 1\n        while i < len(self.tree):\n            self.tree[i] += delta\n            i += i & -i                  # move to the next responsible node\n    def prefix(self, i):                 # sum of a[0..i]\n        i += 1; total = 0\n        while i > 0:\n            total += self.tree[i]\n            i -= i & -i\n        return total"
+    },
+    "mistakes": [
+      "Mixing 0-based and 1-based indexing in a Fenwick tree.",
+      "Using a Fenwick tree for range minimum (min can’t be “subtracted” like a sum).",
+      "Building it with n separate updates (O(n log n)) when an O(n) build exists."
+    ],
+    "takeaways": [
+      "Both give O(log n) updates and range queries.",
+      "Fenwick: compact, great for sums. Segment tree: any associative operation.",
+      "Use them when data changes between queries."
+    ]
+  },
+  "amortized": {
+    "definition": "**Amortized analysis** measures the average cost per operation over a whole sequence of operations, guaranteed in the worst case. An occasional expensive step is “paid for” by many cheap ones.",
+    "origin": "Robert Tarjan formalized amortized analysis in his 1985 paper “Amortized Computational Complexity”. The same year, he and Daniel Sleator published splay trees, whose efficiency can only be explained this way.",
+    "explain": [
+      "A dynamic array (Python list, Java `ArrayList`) has a fixed capacity. When it is full, `append` must allocate a bigger block and copy every element — an O(n) step. So is `append` slow?",
+      "No, as long as the capacity **doubles** each time. Over n appends, the copies cost 1 + 2 + 4 + … + n < 2n in total. Spread over n appends, that is less than 2 copies per append: **amortized O(1)**.",
+      "This differs from **average-case** analysis, which assumes random inputs. Amortized bounds hold for every sequence of operations, even one chosen by an adversary.",
+      "It matters for latency: the total is cheap, but a single unlucky operation may still be slow. If one slow step is unacceptable (a real-time system), reserve capacity up front or move data incrementally."
+    ],
+    "analogy": "Paying for a $1,200 laptop every four years is like setting aside $25 a month. Most months cost nothing, one month costs a lot, but the monthly average is small and predictable.",
+    "example": {
+      "title": "Append 8 items to an array with capacity doubling from 1",
+      "steps": [
+        "Append 1: fits (capacity 1). Append 2: full → copy 1 item, capacity 2.",
+        "Append 3: full → copy 2, capacity 4. Append 4: fits.",
+        "Append 5: full → copy 4, capacity 8. Appends 6–8: fit.",
+        "Total copies: 1 + 2 + 4 = 7 for 8 appends — under 1 copy per append.",
+        "Growing by a fixed +10 slots instead would cause about n²/20 copies: O(n) per append."
+      ]
+    },
+    "mistakes": [
+      "Confusing amortized with average-case.",
+      "Growing by a constant amount instead of a factor.",
+      "Forgetting that a single operation can still be slow."
+    ],
+    "takeaways": [
+      "Average cost over a sequence, guaranteed for any sequence.",
+      "Doubling growth → amortized O(1) append.",
+      "Plan for the occasional slow step if latency matters."
+    ]
+  },
+  "bit": {
+    "definition": "**Bit manipulation** works directly with the binary digits of integers using operators such as AND (`&`), OR (`|`), XOR (`^`) and shifts (`<<`, `>>`), to store sets compactly and compute certain results in constant time.",
+    "origin": "Many classic tricks were collected in MIT’s HAKMEM memo (1972) and in Henry Warren’s book Hacker’s Delight (2002). The trick `x & (x − 1)`, which clears the lowest set bit, was published by Peter Wegner in 1960 for counting bits.",
+    "explain": [
+      "Every integer is a row of bits: 13 = `1101` in binary. One 64-bit integer can represent a set of up to 64 items, where bit i says whether item i is in the set (a **bitmask**).",
+      "**XOR** is the star: `a ^ a = 0` and `a ^ 0 = a`, and order doesn’t matter. XOR all numbers in a list where every number appears twice except one — the pairs cancel out, leaving the single one.",
+      "`x & (x − 1)` removes the lowest 1-bit: 12 (`1100`) & 11 (`1011`) = 8 (`1000`). So `x & (x − 1) == 0` tests whether x is a power of two, and repeating it counts the 1-bits.",
+      "Bitmasks also power **bitmask DP** over subsets of a small set (n up to about 20), since 2ⁿ subsets fit in an array. Watch out for signed numbers and fixed integer widths in languages like Java and C."
+    ],
+    "analogy": "A row of light switches: each switch is one bit. You can describe which lights are on with one number, and flipping a switch twice returns it to where it was — exactly what XOR does.",
+    "example": {
+      "title": "Find the number that appears once in [4, 1, 2, 1, 2]",
+      "steps": [
+        "Start with 0.",
+        "0 ^ 4 = 4. 4 ^ 1 = 5. 5 ^ 2 = 7.",
+        "7 ^ 1 = 6 (the 1s cancel). 6 ^ 2 = 4 (the 2s cancel).",
+        "Answer: **4**, with O(n) time and O(1) extra memory — no hash set needed.",
+        "Bonus: 4 & 3 = 0, so 4 is a power of two."
+      ],
+      "code": "def single_number(nums):\n    result = 0\n    for x in nums:\n        result ^= x\n    return result\n\ndef is_power_of_two(x):\n    return x > 0 and x & (x - 1) == 0"
+    },
+    "mistakes": [
+      "Applying the XOR trick when some value appears three times — the assumptions matter.",
+      "Ignoring sign bits and overflow in fixed-width integers.",
+      "Writing clever bit code where clear code would do, without a comment."
+    ],
+    "takeaways": [
+      "XOR cancels pairs: a ^ a = 0.",
+      "x & (x − 1) clears the lowest set bit.",
+      "Bitmasks represent small sets as integers."
+    ]
+  },
+  "linked": {
+    "definition": "A **linked list** is a chain of nodes where each node holds a value and a pointer to the next node (in a **doubly** linked list, also to the previous one). Inserting or removing a node you already hold is O(1), but finding the k-th node takes O(k).",
+    "origin": "Allen Newell, Cliff Shaw and Herbert Simon created linked lists in 1955–56 for their Information Processing Language, used in the early AI program Logic Theorist. John McCarthy’s LISP (1958) was built entirely on linked lists.",
+    "explain": [
+      "Arrays keep items side by side, so inserting in the middle means shifting everything after it. A linked list only rewires two pointers.",
+      "The price: no direct indexing (to reach item 1,000 you follow 1,000 pointers), extra memory for each pointer, and poor cache performance because nodes are scattered in memory.",
+      "Pointer problems are about **order of operations**. To reverse a list, at each node you must **save `next` before** changing `current.next`, or the rest of the list is lost.",
+      "A key use is the **LRU cache**: a hash map finds a node in O(1), and a doubly linked list moves it to the front or removes the oldest one in O(1)."
+    ],
+    "analogy": "A treasure hunt where each clue tells you where the next clue is. Adding a new clue in the middle is easy — just change one clue’s directions — but you can’t jump straight to clue 50.",
+    "example": {
+      "title": "Reverse 1 → 2 → 3",
+      "steps": [
+        "prev = None, current = 1.",
+        "Save next = 2. Point 1 → None. Move: prev = 1, current = 2.",
+        "Save next = 3. Point 2 → 1. Move: prev = 2, current = 3.",
+        "Save next = None. Point 3 → 2. Move: prev = 3, current = None.",
+        "Return prev: **3 → 2 → 1**. If we hadn’t saved `next` first, we would have lost the rest of the list."
+      ],
+      "code": "def reverse(head):\n    prev, current = None, head\n    while current:\n        nxt = current.next       # 1. save\n        current.next = prev      # 2. rewire\n        prev, current = current, nxt   # 3. advance\n    return prev"
+    },
+    "mistakes": [
+      "Losing the rest of the list by rewiring before saving `next`.",
+      "Not handling the empty list or a single node.",
+      "Choosing a linked list for random access or fast iteration, where arrays win."
+    ],
+    "takeaways": [
+      "O(1) insert and delete at a known node; O(n) to find a node.",
+      "Save next → rewire → advance.",
+      "A hash map plus a doubly linked list gives an O(1) LRU cache."
+    ]
+  },
+  "trees": {
+    "definition": "A **binary tree** is a structure where each node has at most two children, left and right. A **binary search tree** (BST) adds an ordering rule: everything in a node’s left subtree is smaller than the node, and everything in its right subtree is larger.",
+    "origin": "Binary search trees were discovered independently by several people around 1960 (including P. F. Windley, A. D. Booth and A. J. T. Colin, and Thomas Hibbard). In 1962 Georgy Adelson-Velsky and Evgenii Landis invented the AVL tree, the first self-balancing BST; red–black trees followed in 1978 (Guibas and Sedgewick).",
+    "explain": [
+      "Trees are naturally **recursive**: a tree is a node plus a left tree and a right tree. Most tree problems are solved by asking each subtree a question and combining the answers.",
+      "**Traversals** visit every node in O(n): **pre-order** (node, left, right), **in-order** (left, node, right) and **post-order** (left, right, node), plus **level order** (BFS, row by row). In-order traversal of a BST visits values in sorted order.",
+      "Search, insert and delete in a BST take O(height). A **balanced** tree has height about log₂ n, so 1 million items need about 20 steps. Inserting sorted data into a plain BST builds a long chain of height n — that is why self-balancing trees exist.",
+      "BST validity is a **global** rule. Checking each node only against its direct children isn’t enough: pass down the allowed (low, high) range from the ancestors."
+    ],
+    "analogy": "A family tree, or a company org chart: each question about a department (headcount, budget) is answered by asking each sub-team and adding up the answers.",
+    "example": {
+      "title": "Validate a BST: 5 with left 1 and right 7, where 7’s left child is 4",
+      "steps": [
+        "Local check: 1 < 5 ✓, 7 > 5 ✓, 4 < 7 ✓ — every parent–child pair looks fine.",
+        "But 4 is in 5’s **right** subtree, so it must be greater than 5. It isn’t → **not a valid BST**.",
+        "Correct method: pass ranges down. The root gets (−∞, ∞); 1 gets (−∞, 5); 7 gets (5, ∞); 4 gets (5, 7).",
+        "4 is not inside (5, 7) → invalid. Each node is checked once: O(n)."
+      ],
+      "code": "def is_bst(node, low=float('-inf'), high=float('inf')):\n    if node is None:\n        return True\n    if not (low < node.val < high):\n        return False\n    return (is_bst(node.left, low, node.val) and\n            is_bst(node.right, node.val, high))"
+    },
+    "mistakes": [
+      "Validating a BST using only parent–child comparisons.",
+      "Assuming BST operations are O(log n) when the tree isn’t balanced.",
+      "Recursion depth problems on very deep (unbalanced) trees."
+    ],
+    "takeaways": [
+      "Think recursively: solve for subtrees, then combine.",
+      "In-order traversal of a BST is sorted.",
+      "Balanced height ≈ log n; unbalanced can be n."
+    ]
+  },
+  "median": {
+    "definition": "The **two-heaps** technique keeps a running median of a stream of numbers: a **max-heap** holds the smaller half and a **min-heap** holds the larger half, so the median is always at the top of one or both heaps.",
+    "origin": "The technique is a well-known application of the priority queue (the binary heap dates from Williams, 1964). It is a standard approach to the “running median” problem in streaming data and a classic interview question.",
+    "explain": [
+      "The median is the middle value of sorted data. Re-sorting after every new number costs O(n log n) per number; even inserting into a sorted list costs O(n).",
+      "But you never need the full order — only the boundary between the lower half and the upper half. Heaps give exactly that: the **largest of the lower half** and the **smallest of the upper half**.",
+      "Two rules: (1) every number in `low` ≤ every number in `high`; (2) the sizes differ by at most one. To insert, push into `low`, move `low`’s maximum into `high` (keeping rule 1), and if `high` becomes bigger, move its minimum back (keeping rule 2).",
+      "The median is the top of `low` (odd count) or the average of both tops (even count). Each insert costs O(log n) and each median O(1). Removing arbitrary values (a sliding window) needs extra work, such as lazy deletion."
+    ],
+    "analogy": "Lining up a class by height and splitting it into a short half and a tall half: you only need to know the tallest of the short group and the shortest of the tall group to find the middle.",
+    "example": {
+      "title": "Stream 2, 1, 5, 4",
+      "steps": [
+        "Add 2: low = {2}, high = {} → median **2**.",
+        "Add 1: goes into low, low’s max 2 moves to high → low {1}, high {2} → median (1 + 2) / 2 = **1.5**.",
+        "Add 5: into low, max 5 moves to high → high {2, 5} is now bigger, so its min 2 moves back → low {1, 2}, high {5} → median **2**.",
+        "Add 4: into low, max 4 moves to high → low {1, 2}, high {4, 5} → median (2 + 4) / 2 = **3**.",
+        "Medians: [2, 1.5, 2, 3]."
+      ],
+      "code": "import heapq\n\nclass RunningMedian:\n    def __init__(self):\n        self.low, self.high = [], []    # low is a max-heap (negated)\n    def add(self, x):\n        heapq.heappush(self.low, -x)\n        heapq.heappush(self.high, -heapq.heappop(self.low))\n        if len(self.high) > len(self.low):\n            heapq.heappush(self.low, -heapq.heappop(self.high))\n    def median(self):\n        if len(self.low) > len(self.high):\n            return -self.low[0]\n        return (-self.low[0] + self.high[0]) / 2"
+    },
+    "mistakes": [
+      "Letting the halves’ sizes drift apart by more than one.",
+      "Forgetting to negate values to simulate a max-heap in Python.",
+      "Expecting cheap removals from the middle of a heap."
+    ],
+    "takeaways": [
+      "Max-heap for the lower half, min-heap for the upper half.",
+      "O(log n) insert, O(1) median.",
+      "Rebalance after every insert."
+    ]
+  }
+}

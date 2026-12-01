@@ -1,0 +1,933 @@
+{
+  "capacity": {
+    "definition": "Capacity estimation is a quick calculation of how much work a system must handle — requests per second, storage and bandwidth — so you can tell whether a design will hold up before you build it.",
+    "origin": "The habit is borrowed from physicist Enrico Fermi, famous for “Fermi estimates”: good-enough answers built from a few known numbers. In software it became standard practice through Google’s Jeff Dean, whose “numbers everyone should know” (around 2009) gave engineers the latency and size figures to estimate with. Interviewers now call it back-of-the-envelope math.",
+    "explain": [
+      "You almost never know exact numbers. But you usually know a few facts: how many users there are, how often each one does something, and how big each record is. Multiply them together and you get an answer with the right order of magnitude — is it 100 requests per second or 100,000? That one fact decides most of the design.",
+      "The key conversion: one day has 86,400 seconds, roughly 100,000. So **requests per day ÷ 86,400 = average requests per second** (QPS, queries per second).",
+      "Traffic is never flat. Evenings are busier than nights, and launches or sales cause spikes. Multiply the average by a **peak factor** — commonly 2× to 10× — and design for the peak.",
+      "Do the same for storage (records per day × size × days kept × number of copies) and bandwidth (requests per second × bytes per response). Finally add headroom: if one machine dies at peak, the others must still cope."
+    ],
+    "analogy": "Planning food for a wedding: you don’t know exactly who will come, but 200 invitations × 80% who attend × 1.2 plates each tells you to prepare about 190 plates — not 50 and not 1,000. That is close enough to book the right caterer.",
+    "example": {
+      "title": "Size a photo-sharing app",
+      "steps": [
+        "Known facts: 10 million daily active users. Each uploads 2 photos and views 50 photos per day. A photo is about 500 KB.",
+        "Uploads: 10M × 2 = 20M per day. 20M ÷ 86,400 ≈ **230 uploads per second** on average.",
+        "Views: 10M × 50 = 500M per day ≈ **5,800 views per second**. Reads outnumber writes 25 to 1, so making reads cheap (caching) matters most.",
+        "Peak: assume the evening peak is 3× the average → about **17,000 views per second**.",
+        "Storage: 20M photos × 500 KB = 10 TB per day. Keep 5 years with 3 copies: 10 TB × 365 × 5 × 3 ≈ **55 PB**.",
+        "Conclusion: photos belong in object storage behind a CDN, not in a database, and no single server can serve 17,000 images per second."
+      ]
+    },
+    "mistakes": [
+      "Treating daily active users as requests per second — 1 million users is not 1 million QPS.",
+      "Designing for the average and forgetting the peak.",
+      "Forgetting replication copies, indexes and backups when computing storage.",
+      "Presenting the estimate as exact. Say your assumptions out loud so others can challenge them."
+    ],
+    "takeaways": [
+      "Requests per day ÷ ~100,000 ≈ requests per second.",
+      "Always estimate the peak, then add headroom for failures.",
+      "You want the order of magnitude, because that is what picks the architecture."
+    ]
+  },
+  "little": {
+    "definition": "Little’s Law says that the average number of items inside a system equals the rate at which they arrive multiplied by the average time each one stays: **L = λ × W**.",
+    "origin": "John D. C. Little, a professor at MIT, published the first general proof in 1961. People had used the relationship informally before, but Little showed it holds for almost any system, whatever the pattern of arrivals or service times. That generality is why it is still used everywhere, from factories to web servers.",
+    "explain": [
+      "There are three quantities. **L** is the average number of things in the system — customers in a shop, requests inside a server. **λ** (the Greek letter lambda) is the arrival rate, things per second. **W** is the average time each thing spends inside.",
+      "Why it is true: if 10 people enter a shop every minute and each stays 3 minutes, then at any moment about 30 people are inside. That is the whole idea.",
+      "In software, “inside the system” means **in flight**: requests being worked on or waiting. That number tells you how many threads, database connections or memory slots you need.",
+      "Two conditions: the system must be stable (it is not falling further behind forever), and L, λ and W must be measured around the same boundary — all three for the database, or all three for the whole API, never mixed."
+    ],
+    "analogy": "A coffee shop gets 2 customers a minute and each stays 15 minutes, so about 30 people are inside on average. If service slows down and people stay 30 minutes, you suddenly need 60 seats — with exactly the same number of customers per minute.",
+    "example": {
+      "title": "Size a database connection pool",
+      "steps": [
+        "Your API sends 2,000 queries per second to the database: λ = 2,000 per second.",
+        "Each query holds a connection for 25 ms on average: W = 0.025 seconds.",
+        "L = 2,000 × 0.025 = **50 connections** busy on average. A pool of 80–100 leaves room for bursts.",
+        "Now the database becomes slow and queries take 100 ms. Same traffic: L = 2,000 × 0.1 = **200** connections needed.",
+        "The pool of 100 runs out, new requests wait for a connection, which makes them slower still. Little’s Law predicted the outage before it happened."
+      ]
+    },
+    "mistakes": [
+      "Mixing peak arrival rate with average duration, or measuring them around different parts of the system.",
+      "Applying it to an overloaded system that is falling further behind — there is no stable average then.",
+      "Assuming “in flight” means threads. With asynchronous I/O, 1,000 in-flight requests may run on 8 threads."
+    ],
+    "takeaways": [
+      "Work in flight = arrival rate × time in system.",
+      "If latency doubles at the same traffic, in-flight work doubles too.",
+      "Use it to size pools, queues and worker counts."
+    ]
+  },
+  "queues": {
+    "definition": "Queueing theory is the mathematics of waiting lines. Its most important lesson for engineers: as a server gets close to 100% busy, waiting time does not rise gently — it explodes.",
+    "origin": "Danish engineer Agner Krarup Erlang founded the field in 1909 while working out how many telephone lines the Copenhagen Telephone Company needed. In 1953 David Kendall introduced the short notation still used today, such as M/M/1.",
+    "explain": [
+      "**Utilization** (ρ, rho) is how busy a server is: arrival rate ÷ service rate. 900 requests per second arriving at a server that can handle 1,000 per second is 90% utilization.",
+      "Requests don’t arrive evenly. Sometimes three arrive in the same millisecond and two must wait. A server with spare time catches up quickly after a burst; a server that is almost always busy never does, so the line keeps growing.",
+      "The simplest model, **M/M/1** (random arrivals, random service times, one server), gives the average time spent in the system as **W = 1 / (μ − λ)**, where μ is the service rate and λ the arrival rate. As λ gets close to μ the bottom of the fraction approaches zero, so W shoots toward infinity.",
+      "That is why latency graphs look like a hockey stick: flat for a long time, then nearly vertical close to full load. Real traffic is burstier than the model, so the real curve is often worse."
+    ],
+    "analogy": "A motorway at half capacity flows freely. At 90% capacity one driver tapping the brakes causes a jam that takes minutes to clear. At 100% the jam never clears.",
+    "example": {
+      "title": "Watch latency explode on one server that can serve 1,000 requests per second",
+      "steps": [
+        "At 500 requests per second: W = 1 / (1,000 − 500) = **2 ms**.",
+        "At 900 requests per second: W = 1 / 100 = **10 ms**.",
+        "At 990 requests per second: W = 1 / 10 = **100 ms** — ten times worse for just 10% more traffic.",
+        "At 999 requests per second: W = 1 / 1 = **1 second**.",
+        "Lesson: plan to run around 60–80% utilization, and cap the queue length so overload is rejected quickly instead of waiting forever."
+      ]
+    },
+    "mistakes": [
+      "Aiming for 100% utilization to save money — you pay for it in latency.",
+      "Watching only average latency; the slowest requests (p99) blow up first.",
+      "Using unbounded queues, which turn overload into huge delays and then out-of-memory crashes."
+    ],
+    "takeaways": [
+      "Waiting time grows like 1 ÷ (spare capacity).",
+      "Near saturation, a small increase in load causes a huge increase in latency.",
+      "Keep headroom, bound your queues and measure time spent waiting."
+    ]
+  },
+  "amdahl": {
+    "definition": "Amdahl’s Law gives the maximum speed-up you can get by spreading a task across more processors or machines, when part of the task can only run one step at a time.",
+    "origin": "Gene Amdahl, the IBM architect behind the System/360 mainframes, presented the argument in 1967 at the AFIPS Spring Joint Computer Conference. In 1988 John Gustafson gave the well-known counterpoint (Gustafson’s Law): with more processors, people usually solve bigger problems rather than the same one faster.",
+    "explain": [
+      "Split the work into two parts: the **serial** part, which must happen one step after another, and the **parallel** part, which can be divided among workers. Call the parallel fraction **p**.",
+      "With N workers, the parallel part becomes N times faster but the serial part does not change at all. So: **speed-up = 1 / ((1 − p) + p ÷ N)**.",
+      "As N becomes huge, p ÷ N shrinks to zero and the speed-up approaches **1 / (1 − p)**. If just 5% of the work is serial, you can never go more than 20× faster — even with a million machines.",
+      "In real systems the serial part is a single database writer, a global lock, a leader that coordinates everyone, or the final step that merges results. Shrinking that part usually beats buying more machines."
+    ],
+    "analogy": "Ten friends can chop vegetables for a party in parallel, but the oven bakes one cake for 40 minutes no matter how many helpers stand in the kitchen.",
+    "example": {
+      "title": "A batch job that takes 100 minutes on one machine, 90% parallel",
+      "steps": [
+        "Serial part: 10 minutes. Parallel part: 90 minutes.",
+        "With 10 machines: 10 + 90 ÷ 10 = 19 minutes → **5.3× faster**, not 10×.",
+        "With 100 machines: 10 + 0.9 = 10.9 minutes → **9.2× faster**.",
+        "With infinitely many machines: 10 minutes → the ceiling is **10×**.",
+        "Instead, halve the serial part to 5 minutes and use 100 machines: 5 + 0.9 = 5.9 minutes. Fixing the serial bottleneck beat adding 90 more machines."
+      ]
+    },
+    "mistakes": [
+      "Assuming 10 machines means 10× faster.",
+      "Ignoring coordination costs (network calls, locks, merging), which the simple formula leaves out and which make reality worse.",
+      "Adding hardware before measuring which part of the work is serial."
+    ],
+    "takeaways": [
+      "Speed-up is capped at 1 ÷ (serial fraction).",
+      "The serial part decides how far parallelism can take you.",
+      "Find and shrink the bottleneck before scaling out."
+    ]
+  },
+  "latency": {
+    "definition": "**Tail latency** is the response time of your slowest requests: p99 is the time that 99% of requests beat and 1% exceed. **Fan-out** is when one user request calls many backend services at once — and the more calls it makes, the more likely one of them is slow.",
+    "origin": "Jeffrey Dean and Luiz André Barroso of Google explained the problem in “The Tail at Scale” (Communications of the ACM, 2013). In Google search one query touches thousands of servers, so a rare slowdown on any one server becomes a common slowdown for users.",
+    "explain": [
+      "An **average** hides pain. If 99 requests take 10 ms and one takes 2 seconds, the average is about 30 ms and looks fine — but one user in a hundred waits two seconds. That is why engineers report percentiles: p50 (the median), p95 and p99.",
+      "Now fan-out. Suppose each backend is slow just 1% of the time. If a page needs answers from n backends and must wait for all of them, the chance the page is slow is **1 − (1 − 0.01)ⁿ**.",
+      "With one backend that is 1%. With 100 backends it is about 63%. A rare problem on each server becomes the normal experience for users.",
+      "Fixes: call fewer services, give every call a deadline, return partial results when allowed, make the slow paths faster, and for safe read-only calls send a backup request (a hedged request)."
+    ],
+    "analogy": "A group dinner can only start when every friend has arrived. Each friend is late only once in a hundred dinners, but with 50 friends someone is late at almost every dinner.",
+    "example": {
+      "title": "Why a 1-in-100 slowness hits most page loads",
+      "steps": [
+        "Each backend server answers within 50 ms except 1% of the time, when it takes 1 second.",
+        "A page calling 1 backend: 1% of page loads are slow.",
+        "A page calling 10 backends: 1 − 0.99¹⁰ ≈ **9.6%** are slow.",
+        "A page calling 100 backends: 1 − 0.99¹⁰⁰ ≈ **63%** are slow.",
+        "So for a fan-out service, the backend p99 decides the typical user experience. Measuring only the backend averages would show nothing wrong."
+      ]
+    },
+    "mistakes": [
+      "Reporting averages instead of percentiles.",
+      "Averaging percentiles across servers (the mean of p99s is not the overall p99).",
+      "Adding hedged requests to an already overloaded system, which adds even more load."
+    ],
+    "takeaways": [
+      "Measure p95 and p99, not just the mean.",
+      "Fan-out multiplies the chance of hitting a slow server.",
+      "Bound fan-out, use deadlines, and hedge only safe reads."
+    ]
+  },
+  "slo": {
+    "definition": "An **SLI** (service level indicator) measures what users experience, such as the percentage of requests that succeed quickly. An **SLO** (service level objective) is the target for it, such as 99.9% over 30 days. The **error budget** is the leftover 0.1% — the failure you are allowed before you must slow down and fix reliability.",
+    "origin": "Service level agreements (SLAs, legal contracts with penalties) come from the telecoms industry. Google’s Site Reliability Engineering book (2016) popularized internal SLOs and error budgets as a fair way for product and operations teams to agree on how much risk to take.",
+    "explain": [
+      "Nothing is 100% reliable, and chasing 100% makes shipping almost impossible. The SLO makes the target explicit: “99.9% of checkout requests succeed within 500 ms, measured over 30 days.”",
+      "The SLI must reflect the user. CPU usage is not an SLI; “share of requests that returned the right answer in time” is.",
+      "The error budget turns reliability into a shared number. Plenty of budget left? Ship features and experiment. Budget nearly spent? Freeze risky releases and work on reliability.",
+      "**Burn rate** is how fast you are spending the budget. Alerting on a fast burn (for example, the whole month’s budget gone within hours) catches real incidents without paging people for every small blip."
+    ],
+    "analogy": "A mobile data plan: 10 GB a month. You can stream freely early in the month, but if you burn 8 GB in the first week you stop streaming video. The plan doesn’t ban usage — it budgets it.",
+    "example": {
+      "title": "Turn 99.9% into concrete numbers",
+      "steps": [
+        "SLO: 99.9% of requests succeed over a 30-day window.",
+        "Time view: 30 days × 24 h × 60 min = 43,200 minutes; 0.1% of that is **43.2 minutes** of full outage per month.",
+        "Request view: with 10 million requests a month, you may fail **10,000** of them.",
+        "A bad deploy fails 5,000 requests on day 2 — half the month’s budget is gone.",
+        "Policy kicks in: pause risky launches, add a canary stage to deploys, and fix the root cause before spending more budget."
+      ]
+    },
+    "mistakes": [
+      "Choosing indicators users don’t feel (CPU, memory) instead of success and latency.",
+      "Setting 100% or 99.999% targets that nobody can meet or afford.",
+      "Measuring availability but ignoring wrong answers or slow responses."
+    ],
+    "takeaways": [
+      "SLI = measurement, SLO = target, error budget = allowed failure.",
+      "Error budgets settle the features-versus-reliability argument with data.",
+      "Alert on burn rate, not on every single error."
+    ]
+  },
+  "cache": {
+    "definition": "A **cache** is a small, fast store that keeps copies of data that is slow or expensive to fetch, so repeated reads are quick. **Invalidation** means deciding when a cached copy is out of date and must be removed or refreshed.",
+    "origin": "Maurice Wilkes proposed a small fast “slave memory” in front of main memory in 1965, and IBM’s System/360 Model 85 (1968) shipped the first commercial processor cache — the word “cache” dates from then. Phil Karlton of Netscape is credited with the joke: “There are only two hard things in computer science: cache invalidation and naming things.”",
+    "explain": [
+      "When the data you need is in the cache it is a **hit** (fast); when it isn’t it is a **miss**, and you must go to the slow source, usually a database. A cache only helps if the same data is read many times.",
+      "**Cache-aside** (the most common pattern): the application checks the cache; on a miss it reads the database and stores the result in the cache. **Write-through**: every write goes to the cache and the database together. **Write-back**: writes go to the cache first and reach the database later — fast, but data can be lost.",
+      "A **TTL** (time to live) makes entries expire automatically, for example after 60 seconds. It limits how stale data can be, but it does not make data correct: for those 60 seconds users may see an old value.",
+      "The hard part is races. If one request reads the old value from the database while another updates it and deletes the cache entry, the first request can put the old value back into the cache. Version numbers on entries, or always checking the database for critical decisions, avoid this."
+    ],
+    "analogy": "Keeping your most-used spices on the counter instead of in the cellar. Fast to reach — but if someone swaps the cellar jar for a new one, the counter jar is now the old one until someone refills it.",
+    "example": {
+      "title": "Cache-aside for a product page",
+      "steps": [
+        "A user requests product 42. The app looks up `product:42` in Redis — miss.",
+        "The app reads product 42 from the database (20 ms), stores it in Redis with a 5-minute TTL, and returns it.",
+        "The next 10,000 requests for product 42 are hits, answered in under 1 ms, and the database sees no load.",
+        "The price changes. The app updates the database, then deletes `product:42` from the cache, so the next read refreshes it.",
+        "Rule of thumb: a description can be a few minutes stale; stock at checkout must be read from the database itself."
+      ]
+    },
+    "mistakes": [
+      "Treating the TTL as a guarantee of correctness.",
+      "Updating the cache before the database commits, which caches values that may never exist.",
+      "Caching data that is rarely read twice — it only adds a slower extra step."
+    ],
+    "takeaways": [
+      "Caches trade freshness for speed; decide per piece of data how stale is acceptable.",
+      "Cache-aside: read the cache, on a miss load from the database and fill the cache.",
+      "Critical decisions (payments, stock) check the source of truth."
+    ]
+  },
+  "stampede": {
+    "definition": "A **cache stampede** (also called a thundering herd or dog-piling) happens when a popular cache entry expires and many requests miss at the same moment, so they all rush to the database together. A **hot key** is a single key that receives a huge share of traffic.",
+    "origin": "The problem appeared as soon as large websites put memcached (created in 2003 for LiveJournal) in front of their databases. A well-known fix, probabilistic early expiration (“XFetch”), was published by Vattani, Chierichetti and Lowenstein at the VLDB conference in 2015.",
+    "explain": [
+      "While an entry is in the cache, the database is protected. The moment it expires, every request for it misses, and each one tries to rebuild it by querying the database.",
+      "If rebuilding takes 50 ms and the key gets 10,000 requests per second, about 500 requests miss in that window (Little’s Law: 10,000 × 0.05) — 500 identical, expensive queries at once. That can overload the database, which makes rebuilding slower, which lets even more requests pile up.",
+      "**Fixes**: let only one request rebuild the value while others wait for it or receive the old value (request coalescing, also called single-flight); serve slightly stale data while refreshing in the background; add random jitter to TTLs so many keys don’t expire together; refresh popular keys a little before they expire.",
+      "For a single extremely hot key, also keep copies of it in several places — for example a small in-process cache in each app server — so one cache node doesn’t take all the traffic."
+    ],
+    "analogy": "A shop opens its doors at exactly 9:00 for a big sale and the whole crowd pushes through at once. Letting people in steadily, or opening early for a few, keeps the doors from breaking.",
+    "example": {
+      "title": "A homepage key expires at noon",
+      "steps": [
+        "`homepage:feed` is read 10,000 times per second and expires at exactly 12:00:00.",
+        "Rebuilding it takes a 50 ms database query. Without protection, about 500 queries hit the database in that 50 ms.",
+        "With coalescing: the first request takes a short lock and rebuilds; the other 499 wait a few milliseconds and read the fresh value — the database sees **1** query.",
+        "With stale-while-revalidate: all requests get the old feed instantly while one background job refreshes it.",
+        "With TTL jitter (for example 300 s ± 30 s), other keys stop expiring at the same second."
+      ]
+    },
+    "mistakes": [
+      "Using a distributed lock whose timeout can expire before the rebuild finishes, letting a second rebuild start.",
+      "Giving every key the same TTL, so they all expire together.",
+      "Having no cap on database fallback: if the whole cache cluster fails, all traffic falls straight onto the database."
+    ],
+    "takeaways": [
+      "Expiry of a hot key turns into a burst of identical database queries.",
+      "Coalesce misses, serve stale data where safe, and jitter TTLs.",
+      "Plan for the cache itself failing: limit and shed database fallback."
+    ]
+  },
+  "hash-ring": {
+    "definition": "**Consistent hashing** is a way to assign keys to servers so that when a server is added or removed, only a small fraction of keys move to a new server.",
+    "origin": "David Karger and colleagues at MIT introduced it in 1997 to spread web-cache load; it became a foundation of Akamai’s content delivery network. Amazon’s Dynamo paper (2007) and Apache Cassandra brought it to databases. Rendezvous hashing (Thaler and Ravishankar, 1996) solves the same problem a different way.",
+    "explain": [
+      "The naive approach is **server = hash(key) mod N**. It spreads keys evenly, but when N changes from 4 to 5 almost every key gets a different answer — about 80% of the data has to move, and caches suddenly miss on almost everything.",
+      "Consistent hashing places both servers and keys on a circle (the **ring**) using the same hash function. Each key belongs to the first server found by walking **clockwise** from the key’s position.",
+      "Add a server and it takes over only the keys between itself and the previous server on the ring. Remove one and only its keys move to the next server. With N servers, roughly 1/N of the keys move.",
+      "Real systems give each physical server many positions on the ring (**virtual nodes**), so load evens out and a removed server’s keys spread across many servers instead of one. It does not fix a single very popular key — that is a hot-key problem."
+    ],
+    "analogy": "Seats around a round table with name cards. A new guest sits between two people and takes only some of one neighbour’s plates; everyone else keeps their plates. Re-numbering every seat in a straight row would make everyone move.",
+    "example": {
+      "title": "Grow a cache from 4 to 5 servers",
+      "steps": [
+        "With `hash mod 4` → `hash mod 5`, a key keeps its server only when both remainders match — about 1 in 5. So **~80% of keys move**.",
+        "On a ring with 4 servers, adding a fifth server takes over one stretch of the ring: **~20% of keys move**, all of them to the new server.",
+        "With 100 virtual nodes per server, the new server takes small slices from all four old servers, so each gives up about 5% of its keys.",
+        "The other 80% of cached data stays warm, so the database doesn’t get flooded with misses."
+      ]
+    },
+    "mistakes": [
+      "Expecting perfect balance without virtual nodes.",
+      "Thinking it solves hot keys — one popular key still lives on one server.",
+      "Forgetting that moved keys must actually be copied before the new owner serves them."
+    ],
+    "takeaways": [
+      "Modulo hashing reshuffles almost everything when N changes.",
+      "Consistent hashing moves only about 1/N of keys.",
+      "Use virtual nodes for even load."
+    ]
+  },
+  "sharding": {
+    "definition": "**Sharding** (horizontal partitioning) splits one large dataset into pieces called shards, each stored on a different server, so no single machine has to hold or serve all of the data.",
+    "origin": "Splitting tables across independent machines (“shared-nothing” databases) came out of 1980s research and products such as Teradata and the Gamma project. The word “shard” spread in the 2000s; a popular story traces it to the 1997 game Ultima Online, whose parallel game worlds were called shards.",
+    "explain": [
+      "One database server has limits on disk, memory and writes per second. Replicas help with reads, but every replica still stores everything and receives every write. Sharding divides the data itself, so writes and storage scale as you add machines.",
+      "The most important decision is the **shard key** — the field that decides where a row lives. **Hash** the key to spread data evenly, or use **ranges** (A–F, G–M…) to keep nearby keys together for range scans.",
+      "A good key matches how the data is accessed: queries should usually need just one shard. If you shard orders by `user_id`, “show this user’s orders” touches one shard, but “all orders from today” must ask every shard.",
+      "Problems to plan for: **hot partitions** (one celebrity or one big customer overloading a shard), queries and transactions that span shards, and **resharding** — moving data when a shard grows too big, without downtime."
+    ],
+    "analogy": "A big library spread across several buildings: A–F in one, G–M in the next. Finding one author is quick, but “every book printed in 1990” means visiting every building.",
+    "example": {
+      "title": "Shard a social app by user",
+      "steps": [
+        "Shard key: `user_id`. Shard = hash(user_id) mod 16 (or a ring, so later growth is easier).",
+        "A user’s profile, posts and settings all live on one shard, so loading a profile is a single-shard query.",
+        "A celebrity with 50 million followers makes their shard far busier than the rest — counting users evenly is not the same as spreading traffic evenly.",
+        "Fix for the hot key: cache that user’s data heavily, or split their records further (for example by `user_id + month`).",
+        "“Top posts across everyone” is answered by a separate pipeline (a search or analytics index), not by querying 16 shards on every request."
+      ]
+    },
+    "mistakes": [
+      "Choosing a key with few values (like country) so a few shards get everything.",
+      "Sharding too early, when one well-indexed database with replicas would do.",
+      "Using `mod N` routing and then discovering resharding moves almost every row."
+    ],
+    "takeaways": [
+      "Sharding scales writes and storage, at the cost of cross-shard queries.",
+      "Pick the shard key from your most common access pattern.",
+      "Plan for hot partitions and online resharding from day one."
+    ]
+  },
+  "replication": {
+    "definition": "**Replication** keeps copies of the same data on several machines, so the system survives a machine failure and can serve more reads. **Replication lag** is how far behind a copy is from the latest write.",
+    "origin": "Primary–backup replication was described in the 1970s (for example Alsberg and Day, 1976). Today almost every database — PostgreSQL, MySQL, MongoDB — ships leader–follower replication as a standard feature.",
+    "explain": [
+      "In **leader–follower** replication, all writes go to one leader. The leader records each change in a log and sends it to followers, which apply it in the same order. Reads can go to any copy.",
+      "**Synchronous** replication waits until a follower confirms before telling the client “saved”: safer, but each write is slower and blocks if the follower is down. **Asynchronous** replication replies immediately and sends the change afterwards: fast, but a leader crash can lose the last few writes, and followers can be seconds behind.",
+      "That lag causes visible bugs. A user updates their profile (on the leader) and then reloads the page (served by a follower that hasn’t received the change yet) — and the old profile appears.",
+      "Other designs: **multi-leader** (writes accepted in several places, so conflicts must be resolved) and **leaderless** (clients write to several copies directly and use quorums)."
+    ],
+    "analogy": "A teacher writes on the main whiteboard while assistants copy it onto boards at the back of the hall. People at the back read faster, but if they look up mid-copy they see yesterday’s note.",
+    "example": {
+      "title": "Fix a “my change disappeared” bug",
+      "steps": [
+        "Alice changes her display name. The write goes to the leader and succeeds.",
+        "Her next page load is sent to a follower that is 2 seconds behind and shows the old name.",
+        "Fix A (read-your-writes): for a few seconds after a user writes, send that user’s reads to the leader.",
+        "Fix B: remember the log position of Alice’s write and only read from a follower that has reached that position.",
+        "Other users can still read from followers; for them a 2-second-old name is acceptable."
+      ]
+    },
+    "mistakes": [
+      "Treating an asynchronous replica as a backup that can’t lose data.",
+      "Load-balancing all reads to followers without thinking about lag.",
+      "Failing over automatically to a follower that is far behind, silently losing writes."
+    ],
+    "takeaways": [
+      "Replication gives fault tolerance and read scaling.",
+      "Synchronous is safer, asynchronous is faster — pick per use case.",
+      "Design for lag: read-your-writes where users expect it."
+    ]
+  },
+  "cap": {
+    "definition": "The **CAP theorem** says that when a network partition cuts replicas off from each other, a distributed system must choose between **Consistency** (every read sees the latest write) and **Availability** (every request still gets a non-error answer). **PACELC** adds: **E**lse, when there is no partition, you trade **L**atency against **C**onsistency.",
+    "origin": "Eric Brewer stated CAP as a conjecture in a keynote at the PODC conference in 2000. Seth Gilbert and Nancy Lynch of MIT proved it formally in 2002. Daniel Abadi proposed PACELC in 2010 (published in IEEE Computer in 2012), because CAP says nothing about everyday operation when the network is fine.",
+    "explain": [
+      "A **partition** means some servers can’t talk to others — a cut cable or a broken switch. In a distributed system this will happen, so “P” isn’t something you choose; you choose what happens *during* one.",
+      "Picture two replicas that can’t reach each other while a client writes to one of them. If the other replica keeps answering, it may return old data — available but not consistent. If it refuses to answer until the network heals, it stays consistent but is unavailable.",
+      "“Consistency” in CAP means **linearizability**: the system behaves as if there were one copy of the data. That is a stronger meaning than the C in ACID.",
+      "PACELC is the more useful everyday lens: even with a healthy network, waiting for replicas in other data centers to confirm (consistent) costs latency, and not waiting (fast) risks stale reads."
+    ],
+    "analogy": "Two bank branches lose their phone line. A customer asks the second branch to withdraw money. The branch can say “come back later” (consistent, unavailable) or hand over the cash and hope the balance was right (available, possibly inconsistent).",
+    "example": {
+      "title": "A partition between two bank replicas",
+      "steps": [
+        "Account balance $100, stored in replica A (New York) and replica B (London).",
+        "The link between them fails. A customer withdraws $80 through A.",
+        "Minutes later someone tries to withdraw $80 through B. B cannot see A’s change.",
+        "CP choice: B refuses the withdrawal until it can confirm the balance. Customers see an error, but money is never double-spent.",
+        "AP choice: B allows it, and the account ends at −$60, to be fixed later. For a shopping cart that might be fine; for a ledger it isn’t."
+      ]
+    },
+    "mistakes": [
+      "“Pick any two of three” — partitions are not optional, so the real choice is C or A during a partition.",
+      "Labelling a whole database CP or AP; behaviour usually depends on configuration and on each operation.",
+      "Forgetting the everyday latency-versus-consistency trade-off that PACELC describes."
+    ],
+    "takeaways": [
+      "During a partition: refuse (consistent) or answer possibly stale (available).",
+      "Without a partition: wait for replicas (consistent) or reply fast (low latency).",
+      "Choose per operation, by what wrong answers would cost the business."
+    ]
+  },
+  "quorum": {
+    "definition": "In a quorum system with **N** copies of each piece of data, a write must be confirmed by **W** copies and a read must ask **R** copies. If **R + W > N**, every group of readers overlaps every group of writers, so each read reaches at least one copy that has the latest write.",
+    "origin": "David Gifford’s paper “Weighted Voting for Replicated Data” (1979) and Robert Thomas’s majority-consensus approach (1979) introduced quorums. Amazon’s Dynamo paper (2007) made N, R and W settings popular, followed by Cassandra and Riak.",
+    "explain": [
+      "Why overlap works: with N = 3, a write reaching any 2 copies and a read asking any 2 copies must share at least one copy, because 2 + 2 = 4 is more than 3 — there aren’t enough copies to keep them apart.",
+      "Each copy stores a **version** with the value. The reader takes the newest version among the replies, and can repair the stale copies it saw (read repair).",
+      "Tuning: W = N makes writes slow but reads cheap (R = 1); R = N does the opposite. W = R = majority is the balanced, common choice, and it still works with one of three copies down.",
+      "Overlap alone is **not** full consistency. Two writes at the same moment, a write that only reached one copy and failed, or “sloppy” quorums that write to stand-in nodes can all produce surprising results. Stronger guarantees need a consensus protocol."
+    ],
+    "analogy": "A class of 3 must sign the register: if each update needs 2 signatures and each check reads 2 signatures, at least one person in any check signed the latest update.",
+    "example": {
+      "title": "N = 3, W = 2, R = 2",
+      "steps": [
+        "Copies A, B, C all hold x = 1 (version 1).",
+        "A client writes x = 2. A and B confirm (W = 2 reached); C is slow and still has version 1.",
+        "A reader asks B and C (R = 2) and receives versions 2 and 1. It returns the newer one, x = 2.",
+        "The reader sends version 2 to C, repairing it.",
+        "Had we used W = 1 and R = 1, the reader could have asked only C and returned the stale x = 1."
+      ]
+    },
+    "mistakes": [
+      "Assuming R + W > N gives linearizability. It doesn’t on its own.",
+      "Forgetting that a failed write may have reached some copies and can reappear later.",
+      "Not having a rule for two writes with equal or concurrent versions."
+    ],
+    "takeaways": [
+      "R + W > N ⇒ every read overlaps every write.",
+      "Use versions so the reader can tell which value is newest.",
+      "Quorums are a building block, not a full consistency guarantee."
+    ]
+  },
+  "consensus": {
+    "definition": "**Consensus** means getting a group of machines to agree on one value — or on one ordered list of commands — even when some machines crash or messages are delayed. **Raft** and **Paxos** are the best-known algorithms; **FLP** is the proof showing what no algorithm can guarantee.",
+    "origin": "Leslie Lamport described Paxos in 1989 (published in 1998 as “The Part-Time Parliament”). Fischer, Lynch and Paterson proved in 1985 (FLP) that in a fully asynchronous network, no deterministic algorithm can always reach agreement if even one machine may crash. Diego Ongaro and John Ousterhout designed Raft at Stanford in 2014 specifically to be easier to understand than Paxos.",
+    "explain": [
+      "The goal is a **replicated state machine**: every server runs the same commands in the same order, so they all end in the same state. The hard part is agreeing on that order while machines fail.",
+      "In Raft one server is the **leader**. Clients send commands to it; the leader appends each one to its log and sends it to the followers. Once a **majority** has stored an entry, it is **committed** and can be applied — it will never be lost or reordered.",
+      "If followers stop hearing from the leader, one becomes a **candidate** and asks for votes in a new **term** (an election number). It wins only with a majority, and only if its log is at least as up to date as theirs, so a new leader never lacks committed entries.",
+      "Majority is the key: two majorities always share at least one server, so two leaders can never both commit conflicting entries. FLP means progress can stall when timing is bad; real systems use timeouts and are always safe, but only *usually* live."
+    ],
+    "analogy": "A committee of five that may only record a decision once three members have written it in their notebooks. If the chair disappears, a new chair is elected only by members whose notebooks prove they are fully up to date.",
+    "example": {
+      "title": "A five-server Raft cluster",
+      "steps": [
+        "Server S1 is the leader in term 4. A client sends `SET x = 5`.",
+        "S1 appends it to its log as entry 17 and sends it to S2–S5.",
+        "S2 and S3 reply that they stored it. With S1 that is 3 of 5 — a majority — so entry 17 is committed and S1 answers the client.",
+        "S1 crashes. S4 and S5 never received entry 17, so they can’t win an election (their logs are behind). S2 times out, asks for votes for term 5, gets S3, S4 and itself, and becomes leader.",
+        "Entry 17 survives, because any majority must include a server that has it. The cluster keeps working with 2 of 5 servers down."
+      ]
+    },
+    "mistakes": [
+      "Thinking “a majority acknowledged it” is the whole commit rule — terms and log checks matter too.",
+      "Reading from a follower and assuming the result is current.",
+      "Running an even number of nodes: 4 nodes tolerate only 1 failure, the same as 3."
+    ],
+    "takeaways": [
+      "Consensus = agreeing on one ordered log, safely, despite failures.",
+      "Majorities overlap, which prevents two conflicting decisions.",
+      "2f + 1 servers tolerate f failures; a minority side can’t make progress."
+    ]
+  },
+  "fencing": {
+    "definition": "A **lease** is a lock that expires on its own after a set time. A **fencing token** is an increasing number handed out with each lease; the protected resource rejects any request carrying a lower number than one it has already seen.",
+    "origin": "Google’s Chubby lock service paper (Mike Burrows, 2006) used “sequencers” for this purpose. Martin Kleppmann’s 2016 essay “How to do distributed locking” and his book Designing Data-Intensive Applications (2017) made the term “fencing token” widely known.",
+    "explain": [
+      "Locks across machines need timeouts. Otherwise a crashed holder would keep the lock forever. So locks become leases: “you own this for 10 seconds.”",
+      "The danger: the holder can **pause** without knowing it — a long garbage-collection pause, a frozen virtual machine, a slow disk. Its lease expires, another worker gets the lock, and then the first worker wakes up still believing it owns the lock and writes anyway.",
+      "The holder can’t reliably detect its own pause, so the fix must live at the **resource**. Each lease comes with a token: 33, then 34, then 35. Storage remembers the highest token it has accepted and rejects anything smaller.",
+      "This needs the storage to check the token atomically together with the write. A lock service alone cannot protect a database that ignores tokens."
+    ],
+    "analogy": "A hotel re-codes the door when a new guest checks in. The old guest’s key card might still be in their pocket, but the door now rejects it.",
+    "example": {
+      "title": "A paused worker tries to write",
+      "steps": [
+        "Worker A gets the lease with token **33** and starts writing a file.",
+        "A freezes for 30 seconds in a garbage-collection pause. Its 10-second lease expires.",
+        "Worker B gets the lease with token **34** and writes; storage records 34 as the highest token seen.",
+        "A wakes up and sends its write with token 33.",
+        "Storage sees 33 < 34 and **rejects** it. Without the token, A would have silently overwritten B’s work."
+      ]
+    },
+    "mistakes": [
+      "Trusting that a lock holder will notice its lease expired.",
+      "Generating tokens from clocks instead of a strictly increasing counter.",
+      "Using fencing tokens with a resource that doesn’t check them."
+    ],
+    "takeaways": [
+      "Leases expire; paused holders don’t know it.",
+      "Tokens must increase, and the resource must enforce them.",
+      "Real protection = consensus-backed lock service + fencing at the resource."
+    ]
+  },
+  "idempotency": {
+    "definition": "An operation is **idempotent** if doing it twice has the same effect as doing it once. “Set balance to 50” is idempotent; “add 50 to balance” is not. An **idempotency key** is a unique ID sent with a request so the server can recognise a repeat.",
+    "origin": "The word comes from mathematics: Benjamin Peirce coined it in 1870 for values where x · x = x. HTTP defines GET, PUT and DELETE as idempotent methods (RFC 2616 in 1999, now RFC 9110). Stripe made idempotency keys standard practice for payment APIs in the 2010s.",
+    "explain": [
+      "Networks fail in a nasty way: when a request times out, you **don’t know** whether the server did the work. Retrying is the only way to be sure, but a retry can do the work twice — charge a card twice, send two emails.",
+      "Idempotency makes retries safe. The client generates a key once per intended action (for example a UUID per checkout click) and sends the same key on every retry.",
+      "The server stores the key together with the result in a durable table with a **unique constraint**. A repeat request with a known key gets the saved result back instead of being executed again. Store the key in the same transaction as the effect, so a crash can’t separate them.",
+      "Also store a fingerprint of the request body: if the same key arrives with a different amount, reject it — reusing a key for a different action is a bug."
+    ],
+    "analogy": "A lift call button: pressing it five times doesn’t send five lifts. The extra presses are recognised as the same request.",
+    "example": {
+      "title": "A payment retry",
+      "steps": [
+        "The client creates key `k-81f3` and sends “charge $40” with it.",
+        "The server charges the card, saves (`k-81f3`, success, charge #991) and replies — but the reply is lost in the network.",
+        "The client times out and retries with the **same** key.",
+        "The server finds `k-81f3` already stored and returns “success, charge #991” without charging again.",
+        "Had the client generated a new key for the retry, the customer would have paid twice."
+      ]
+    },
+    "mistakes": [
+      "Keeping seen keys in memory, so a restart forgets them.",
+      "Generating a new key for each retry instead of each user action.",
+      "Calling a downstream provider without passing it a key too — the duplicate then happens there."
+    ],
+    "takeaways": [
+      "Timeouts mean “unknown”, so clients retry; idempotency makes that safe.",
+      "One key per intended action, stored durably with the result.",
+      "Exactly-once *delivery* is impractical; exactly-once *effect* is achievable."
+    ]
+  },
+  "outbox": {
+    "definition": "The **transactional outbox** pattern saves a business change and the event announcing it in the **same database transaction**. A separate relay process then reads the saved event and publishes it to the message broker.",
+    "origin": "Chris Richardson catalogued and named the pattern on microservices.io and in his book Microservices Patterns (2018), as the standard answer to the “dual-write problem” in event-driven systems.",
+    "explain": [
+      "The **dual-write problem**: your service must update its database *and* publish an event (“order placed”) to a broker such as Kafka. These are two separate systems, and no single transaction covers both.",
+      "Write the database first and crash before publishing → the order exists but no one hears about it. Publish first and the database write fails → everyone hears about an order that doesn’t exist.",
+      "The outbox fixes this by making the event part of the database write: insert the order row **and** a row in an `outbox` table in one transaction. Either both commit or neither does.",
+      "A relay then reads new outbox rows (by polling or by following the database log with change data capture) and publishes them. If it crashes after publishing but before marking a row as sent, it publishes again — so consumers must ignore duplicates (idempotency)."
+    ],
+    "analogy": "Writing a letter and putting it in your own office out-tray in the same moment you file the paperwork. The postman collects the tray later; if he’s unsure he took it, he takes it again, and the recipient throws away the duplicate.",
+    "example": {
+      "title": "Placing an order",
+      "steps": [
+        "BEGIN; insert into `orders` (id 501, …); insert into `outbox` (event “OrderPlaced 501”); COMMIT.",
+        "The relay polls `outbox`, finds the new event and publishes it to Kafka.",
+        "The relay crashes before marking the row as sent. After restarting it publishes “OrderPlaced 501” again.",
+        "The shipping service has already processed event 501, recognises the ID and skips it.",
+        "Result: no lost events, and duplicates are harmless."
+      ]
+    },
+    "mistakes": [
+      "Thinking the relay delivers exactly once — it delivers at least once.",
+      "Letting the outbox table grow forever; clean up published rows.",
+      "Not monitoring relay lag, so events silently fall hours behind."
+    ],
+    "takeaways": [
+      "Don’t write to the database and the broker separately.",
+      "Write the event into the same transaction, then relay it.",
+      "Consumers must deduplicate."
+    ]
+  },
+  "saga": {
+    "definition": "A **saga** is a long business process split into a series of local transactions, each in one service. If a later step fails, the earlier steps are undone by **compensating actions** — for example a refund that cancels a charge.",
+    "origin": "Hector Garcia-Molina and Kenneth Salem introduced sagas in a 1987 SIGMOD paper, originally for long-running transactions inside one database. The idea returned with microservices, where one database transaction can no longer span several services.",
+    "explain": [
+      "Booking a trip touches flights, hotels and payments, each owned by a different service with its own database. Locking all three databases for the whole process isn’t possible.",
+      "So each step commits on its own: reserve the flight (committed), reserve the hotel (committed), charge the card (fails). Now you can’t roll back — the earlier steps are already committed — so you run **compensations** in reverse order: release the hotel, release the flight.",
+      "**Orchestration**: a central coordinator tells each service what to do next and stores the saga’s state. **Choreography**: services react to each other’s events with no central coordinator. Orchestration is usually easier to follow and debug.",
+      "Compensation is a *business* undo, not a true rollback: a sent email can’t be unsent, only followed by an apology. And a timeout means “unknown outcome”, so every step and compensation must be idempotent and safe to retry."
+    ],
+    "analogy": "Planning a holiday by phone: book the flight, then the hotel, then the car. If no car is available you call back to cancel the hotel and the flight — and some of them may charge a cancellation fee.",
+    "example": {
+      "title": "An online order as an orchestrated saga",
+      "steps": [
+        "Step 1: Inventory reserves 1 item → saved as “reserved”.",
+        "Step 2: Payment authorizes $40 → declined.",
+        "The orchestrator records “payment failed” and runs compensation for step 1: Inventory releases the reservation.",
+        "The order ends in state “cancelled — payment declined”, and the user is told.",
+        "If Payment had simply timed out, the orchestrator would first ask Payment for the outcome (or retry with the same idempotency key) before compensating."
+      ]
+    },
+    "mistakes": [
+      "Treating a timeout as a failure and compensating an action that actually succeeded.",
+      "Steps or compensations that aren’t idempotent.",
+      "Using a saga for an invariant that should sit inside one database transaction."
+    ],
+    "takeaways": [
+      "Sagas = local transactions + compensations, with state stored durably.",
+      "Compensation is a business undo, not a rollback.",
+      "Prefer orchestration for clarity; make every step idempotent."
+    ]
+  },
+  "cdc": {
+    "definition": "**Change data capture** (CDC) reads a database’s own change log — every insert, update and delete — and streams those changes to other systems such as search indexes, caches or analytics stores.",
+    "origin": "CDC builds on database replication logs, such as MySQL’s binlog and PostgreSQL’s write-ahead log (logical decoding arrived in PostgreSQL 9.4, 2014). LinkedIn’s Databus (2012) and Red Hat’s open-source Debezium (around 2016) turned it into a mainstream integration tool.",
+    "explain": [
+      "Many systems need a copy of the same data in another shape: a search index of products, a cache, a data warehouse. Making the application write to all of them (dual writes) drifts out of sync when one write fails.",
+      "The database already records every committed change, in order, in its log — it needs that log for crash recovery and replication. CDC reads that log and publishes each change as an event.",
+      "Because the log contains only committed changes, in commit order, the derived systems see exactly what the database saw. The CDC reader saves its **position** in the log so it can resume after a crash without missing anything.",
+      "To start a new copy you need history too: take a **snapshot** of the table at a known log position, load it, then replay the log from that position. Consumers should apply changes idempotently, using versions, so replays don’t cause damage."
+    ],
+    "analogy": "Instead of asking every clerk to phone the archive after each sale, the archive simply reads the shop’s till roll, which already lists every sale in order.",
+    "example": {
+      "title": "Keep a product search index in sync",
+      "steps": [
+        "Take a snapshot of the `products` table at log position 1,000 and load it into the search index.",
+        "Start reading the change log from position 1,000.",
+        "A price update appears at position 1,042 → update that product in the index, and save “1,042” as the reader’s position.",
+        "The CDC reader restarts and resumes at 1,042; reprocessing that same update gives the same result.",
+        "The application code never talks to the search index — it just writes to its database."
+      ]
+    },
+    "mistakes": [
+      "Taking a snapshot without recording its log position, which leaves a gap or overlap.",
+      "Forgetting schema changes — a renamed column breaks downstream consumers.",
+      "Letting the database delete old log segments before a slow CDC reader has read them."
+    ],
+    "takeaways": [
+      "The database log is the single, ordered source of changes.",
+      "Snapshot at a known position, then replay from there.",
+      "Save positions and apply changes idempotently."
+    ]
+  },
+  "retry": {
+    "definition": "A **timeout** is the maximum time you wait for an answer. A **retry** repeats a failed request. **Exponential backoff** waits longer before each retry (100 ms, 200 ms, 400 ms…), and **jitter** adds randomness to those waits so clients don’t all retry at the same instant. A **retry budget** caps how many retries are allowed overall.",
+    "origin": "Exponential backoff comes from early networks: the ALOHAnet radio network (University of Hawaii, 1971) and Ethernet (Xerox PARC, 1973) used randomized backoff after collisions. Marc Brooker’s 2015 AWS Architecture Blog post “Exponential Backoff and Jitter” showed why jitter matters so much for cloud services.",
+    "explain": [
+      "Without a timeout, a request to a hung service waits forever and holds a thread or connection the whole time. Every call across a network needs a timeout — ideally a **deadline** passed down the chain, so lower services know how much time is left.",
+      "Retries help with brief, random failures. But when a service is failing because it is **overloaded**, retries add even more load, and the outage gets worse. That is a retry storm.",
+      "Backoff spaces retries out; jitter stops thousands of clients from retrying in synchronized waves. Cap the number of attempts, and retry at **one layer only**: if each of three layers retries 3 times, one user click can turn into 3 × 3 × 3 = **27** calls at the bottom.",
+      "Only retry operations that are safe to repeat (reads, or writes with idempotency keys), and only errors that are likely temporary (timeouts, 503), not errors like “invalid input”."
+    ],
+    "analogy": "If you phone a busy shop, you don’t redial every second — you wait a minute, then five. And if every caller waited exactly one minute, they would all call back at the same moment; slightly random waits spread them out.",
+    "example": {
+      "title": "Design a sane retry policy",
+      "steps": [
+        "The user request has a 2-second deadline. The call to the inventory service gets a 300 ms timeout.",
+        "Attempt 1 times out. Wait a random time between 0 and 100 ms (full jitter), then try again.",
+        "Attempt 2 fails with 503. Wait a random time between 0 and 200 ms, then try again.",
+        "Attempt 3 fails. Stop: three attempts is the cap, and the remaining deadline is too short for more.",
+        "Return a clear error (or a fallback). Meanwhile a retry budget limits retries to about 10% of normal traffic, so a widespread outage doesn’t double the load."
+      ]
+    },
+    "mistakes": [
+      "Retrying at every layer of the stack.",
+      "Retrying non-idempotent writes (double charges).",
+      "Treating a timeout as proof that the operation failed — it may have succeeded."
+    ],
+    "takeaways": [
+      "Every network call needs a timeout or deadline.",
+      "Exponential backoff + jitter + attempt cap + retry at one layer.",
+      "Retry only safe operations and temporary errors."
+    ]
+  },
+  "breaker": {
+    "definition": "A **circuit breaker** wraps calls to another service and, after too many failures, **opens** — failing calls immediately for a while instead of waiting on a broken dependency. A **bulkhead** gives each dependency its own limited pool of threads or connections, so one failing dependency can’t use up everything.",
+    "origin": "Both names come from physical engineering: the electrical circuit breaker, and the watertight walls (bulkheads) dividing a ship’s hull. Michael Nygard brought them to software in his book Release It! (2007), and Netflix’s Hystrix library (2012) made them common practice.",
+    "explain": [
+      "When a dependency becomes slow, every call to it waits until its timeout. Those waiting calls hold threads and connections, so soon your own service has none left — and a problem in one small service spreads to everything that calls it (a cascading failure).",
+      "A breaker has three states. **Closed**: calls pass through normally while failures are counted. **Open**: once failures cross a threshold, calls fail instantly for a cool-down period. **Half-open**: after the cool-down, a few test calls are let through; if they succeed the breaker closes, otherwise it opens again.",
+      "Failing fast gives the struggling service room to recover, and lets you return a **fallback**: cached data, a default value, or the page without that section.",
+      "A bulkhead caps the damage: if recommendations get at most 20 connections, a recommendations outage can’t take the 200 connections that checkout needs."
+    ],
+    "analogy": "When a fuse trips, the faulty kitchen circuit goes dark but the rest of the house keeps its lights. A ship with bulkheads floods one compartment instead of sinking.",
+    "example": {
+      "title": "Protect checkout from a slow recommendation service",
+      "steps": [
+        "Recommendations start taking 5 seconds per call. Without protection, checkout threads pile up waiting and checkout goes down too.",
+        "Bulkhead: recommendation calls use their own pool of 20 connections, so at most 20 requests can be stuck there.",
+        "Breaker: after 50% of calls fail within 10 seconds, it opens. Recommendation calls now fail in under 1 ms.",
+        "Fallback: the checkout page is shown without the “you may also like” section.",
+        "30 seconds later the breaker goes half-open, sends 5 test calls, they succeed, and it closes again."
+      ]
+    },
+    "mistakes": [
+      "Breakers with no fallback — failing fast is still failing.",
+      "Thresholds so sensitive that the breaker flips on normal noise.",
+      "Sharing one pool across all dependencies, which defeats the bulkhead."
+    ],
+    "takeaways": [
+      "Slow dependencies are more dangerous than dead ones.",
+      "Breaker = stop calling a failing service for a while; bulkhead = isolate resources.",
+      "Always pair them with timeouts and a sensible fallback."
+    ]
+  },
+  "load-shed": {
+    "definition": "**Backpressure** is a signal that tells a producer to slow down because the consumer is full. **Load shedding** means deliberately rejecting some requests when overloaded, so the rest can still be served well.",
+    "origin": "“Load shedding” comes from electric power grids, where operators cut power to some areas to keep the whole grid from collapsing. In software, Google’s SRE book (2016) describes it in its chapter on cascading failures, and the Reactive Streams standard (2015) built backpressure into stream processing libraries.",
+    "explain": [
+      "Every system has a maximum throughput. When more work arrives than it can process, the extra must go somewhere. If it goes into an **unbounded queue**, latency grows without limit and eventually memory runs out — then *nobody* gets served.",
+      "**Bounded queues** set a hard limit. When a queue is full, a well-behaved system pushes back: it blocks the producer, returns “429 Too Many Requests” or “503 Service Unavailable”, or tells the client when to try again.",
+      "**Shedding** chooses *which* work to drop. Drop low-priority work first (analytics, prefetches) to keep high-priority work (checkout, login) fast. Drop work that has already waited past its deadline — the user has given up, so finishing it wastes capacity.",
+      "Rejecting quickly is kind: a fast “try again in 2 seconds” beats a 30-second wait that ends in a timeout anyway."
+    ],
+    "analogy": "A restaurant that is full puts new guests on a short list and turns others away, so the guests already seated still get their food. Seating everyone would leave every table waiting an hour.",
+    "example": {
+      "title": "An API under a traffic spike",
+      "steps": [
+        "Capacity is 1,000 requests per second; 1,800 per second arrive.",
+        "The request queue is capped at 200 items. When it is full, new requests get 503 with `Retry-After: 2` immediately.",
+        "Requests are tagged by priority: background sync requests are rejected first, checkout requests last.",
+        "Any request that has waited over 1 second (its deadline) is dropped before processing.",
+        "Result: about 1,000 requests per second complete quickly, instead of 1,800 per second all timing out."
+      ]
+    },
+    "mistakes": [
+      "Infinite queues, which hide overload until memory runs out.",
+      "Treating all traffic as equally important.",
+      "Clients that retry rejected requests immediately, with no backoff."
+    ],
+    "takeaways": [
+      "Overload must be rejected somewhere — choose where and what.",
+      "Bound queues and drop work whose deadline has passed.",
+      "Shed low-priority work first; fail fast with retry guidance."
+    ]
+  },
+  "hedge": {
+    "definition": "A **hedged request** sends a second copy of a request to another replica if the first hasn’t answered within a short delay, then uses whichever answer arrives first and cancels the other.",
+    "origin": "Jeffrey Dean and Luiz André Barroso described hedged requests in “The Tail at Scale” (Communications of the ACM, 2013) as one of the techniques Google uses to cut tail latency.",
+    "explain": [
+      "Most slow requests are slow by bad luck — a garbage-collection pause, a busy disk, a noisy neighbour — not because the request itself is hard. Another replica would probably answer quickly.",
+      "Sending every request twice would double the load. Instead, wait until the request has taken longer than usual — say the p95 latency — and only then send a backup. Only about 5% of requests get a second copy.",
+      "Take the first good answer and cancel the other request, so the extra work stops early.",
+      "Only hedge requests that are **safe to repeat** (reads, or idempotent writes), and only when there is spare capacity. Hedging an overloaded system adds load exactly when it hurts most."
+    ],
+    "analogy": "You call one taxi company; if no car is assigned in five minutes, you also call a second company and take whichever car arrives first — then cancel the other.",
+    "example": {
+      "title": "Hedge a replica read",
+      "steps": [
+        "Normal reads take 5 ms; p95 is 10 ms; p99 is 200 ms because of occasional pauses.",
+        "Send the read to replica A. After 10 ms with no answer, send the same read to replica B.",
+        "B answers in 5 ms → the user waits about 15 ms instead of 200 ms. Cancel the request on A.",
+        "Extra load: about 5% more reads (only the requests slower than p95 get hedged).",
+        "Result: p99 falls from roughly 200 ms to roughly 15–20 ms."
+      ]
+    },
+    "mistakes": [
+      "Hedging immediately (doubling the load) rather than after a delay.",
+      "Hedging non-idempotent writes.",
+      "Leaving hedging on during overload."
+    ],
+    "takeaways": [
+      "Hedge after a delay around the p95, not right away.",
+      "Big tail-latency gains for a small extra load.",
+      "Safe reads only, with spare capacity and a budget."
+    ]
+  },
+  "rate-limit": {
+    "definition": "**Rate limiting** caps how many requests a client may make in a period of time — for example 100 per minute — to keep a service fair and protect it from overload or abuse.",
+    "origin": "The **leaky bucket** was described by Jonathan Turner in IEEE Communications Magazine in 1986, for policing traffic in ATM networks; its sibling, the **token bucket**, comes from the same era of network traffic shaping. Today almost every API gateway uses them, and public APIs such as GitHub’s and Stripe’s publish their limits.",
+    "explain": [
+      "**Token bucket**: a bucket holds up to B tokens and refills at R tokens per second. Each request takes one token; with no tokens left, the request is rejected or delayed. It allows short bursts (up to B at once) while keeping the long-run rate at R.",
+      "**Leaky bucket**: requests go into a queue that is drained at a constant rate, which smooths output into a steady flow.",
+      "**Fixed window**: count requests per calendar minute. Simple, but a client can send 100 at 12:00:59 and 100 more at 12:01:00 — 200 in two seconds. A **sliding window** counts the last 60 seconds from now, which avoids that.",
+      "In a distributed system the counter has to be shared (for example in Redis, updated atomically) or the limit has to be split across nodes. Decide how much overshoot you can tolerate, and tell clients with HTTP 429 and a `Retry-After` header."
+    ],
+    "analogy": "An arcade gives you 10 tokens and one new token every minute. You can play 10 games in a row, but after that you get only one game per minute.",
+    "example": {
+      "title": "A token bucket with capacity 10, refilling 1 token per second",
+      "steps": [
+        "At t = 0 the bucket is full (10). A client sends a burst of 10 requests — all allowed; the bucket is empty.",
+        "An 11th request at t = 0.5 s → no token → rejected with 429.",
+        "At t = 3 s, 3 tokens have refilled; 3 more requests are allowed.",
+        "If the client sends steadily at 1 per second, every request passes forever.",
+        "Long-run rate: 1 per second. Biggest burst: 10."
+      ]
+    },
+    "mistakes": [
+      "Using fixed windows and allowing double-rate bursts at window edges.",
+      "Checking and updating a shared counter in two non-atomic steps (two servers both see “99” and both allow request 100).",
+      "Rejecting without a `Retry-After` header, so clients retry immediately."
+    ],
+    "takeaways": [
+      "Token bucket = bursts allowed, average rate enforced.",
+      "Sliding windows avoid edge bursts.",
+      "Distributed limits need atomic shared state or split quotas."
+    ]
+  },
+  "queue-stream": {
+    "definition": "A **message queue** hands each message to one worker, and the message is deleted once processed. A **stream** (or log) keeps messages in order for a set time, and many independent readers each track their own position in it — and can replay it.",
+    "origin": "Message queuing goes back to IBM MQSeries (1993) and the Java Message Service standard (1998); RabbitMQ (2007) implements the AMQP protocol. LinkedIn built Apache Kafka (open-sourced in 2011) around a durable, replayable log, and Jay Kreps’s 2013 essay “The Log” explained why that design matters.",
+    "explain": [
+      "Use a **queue** for jobs: “send this email”, “resize this image”. Several workers take messages off the queue, each message is done once, and finished messages disappear. Failed ones can be retried.",
+      "Use a **stream** for facts: “order 501 was placed”. The same event is useful to billing, shipping and analytics, and each reads it independently at its own pace. Because messages are kept, a new service can start at the beginning and replay history.",
+      "Ordering is usually guaranteed only **within a partition** (Kafka) or not at all (most queues). If order matters per user, route all of a user’s messages to the same partition by user ID.",
+      "A **poison message** is one that always crashes its consumer. Without a limit it blocks the queue forever, so after a few failures move it to a **dead-letter queue** and alert someone."
+    ],
+    "analogy": "A queue is a stack of work tickets at a counter: each ticket is handled by one clerk, then thrown away. A stream is a newspaper archive: anyone can read any issue, at their own pace, as often as they like.",
+    "example": {
+      "title": "One order, two kinds of messaging",
+      "steps": [
+        "Order 501 is placed. An event “OrderPlaced 501” is appended to the `orders` stream (partitioned by customer ID).",
+        "Billing, shipping and analytics each read the stream with their own position (offset).",
+        "Shipping is down for an hour; when it comes back it continues from its saved offset — nothing is lost.",
+        "Shipping puts a job “print label for 501” on a work queue; one of five label workers takes it.",
+        "A malformed job fails 5 times → it moves to the dead-letter queue and an alert fires."
+      ]
+    },
+    "mistakes": [
+      "Expecting global ordering across partitions.",
+      "Believing “exactly-once” in the broker covers emails or payments in other systems — it doesn’t.",
+      "Having no dead-letter handling for poison messages."
+    ],
+    "takeaways": [
+      "Queue = distribute jobs, each processed once and deleted.",
+      "Stream = retained ordered log, many readers, replay.",
+      "Order is per partition; consumers must handle duplicates."
+    ]
+  },
+  "ordering": {
+    "definition": "**Logical clocks** number events by cause and effect rather than by wall-clock time, because clocks on different computers drift and can’t be trusted to agree. A **Lamport clock** gives one counter per process; a **vector clock** keeps a counter for every process.",
+    "origin": "Leslie Lamport’s paper “Time, Clocks, and the Ordering of Events in a Distributed System” (1978) — one of the most cited papers in computer science — introduced the happened-before relation and Lamport clocks. Colin Fidge and Friedemann Mattern independently introduced vector clocks in 1988.",
+    "explain": [
+      "Two machines’ clocks may differ by milliseconds or more. So “message A has an earlier timestamp” doesn’t prove A happened first.",
+      "Lamport defined **happened-before** (→): A → B if A and B are on the same machine and A came first, or if A is sending a message and B is receiving it, or through a chain of such steps. Events with no such chain between them are **concurrent**.",
+      "**Lamport clock rules**: each process keeps a counter. Increment it before each event. Attach it to every message sent. On receiving, set your counter to max(yours, the message’s) + 1. Then if A → B, A’s number is smaller than B’s.",
+      "The reverse is not true: a smaller number doesn’t prove A caused B. **Vector clocks** fix that by keeping one counter per process; comparing two vectors tells you whether one event happened before the other or whether they were concurrent — useful for detecting conflicting edits."
+    ],
+    "analogy": "Email reply threads: you can’t answer a message before receiving it, so a reply always comes after the original — whatever the clocks on the two laptops say.",
+    "example": {
+      "title": "Lamport clocks across two servers",
+      "steps": [
+        "Server P starts at 0. It records a local event: counter becomes 1.",
+        "P sends a message to Q: counter becomes 2, and the message carries 2.",
+        "Q’s counter is 0. On receiving the message it sets max(0, 2) + 1 = 3.",
+        "Q then does a local event: 4. Every event caused by P’s message now has a number above 2.",
+        "Meanwhile P does an unrelated event at 3. Q’s event 3 and P’s event 3 are concurrent — the numbers alone can’t tell you which came first, and that’s correct."
+      ]
+    },
+    "mistakes": [
+      "Ordering events by wall-clock timestamps from different machines.",
+      "Reading Lamport order as proof of causality.",
+      "Forgetting a tie-break (such as process ID) when a total order is needed."
+    ],
+    "takeaways": [
+      "Order by causality, not by clocks.",
+      "Lamport: A → B implies L(A) < L(B), but not the reverse.",
+      "Vector clocks can detect concurrent (conflicting) events."
+    ]
+  },
+  "geo": {
+    "definition": "**Multi-region design** runs a system in several geographic regions so it survives the loss of a whole data center. **Disaster recovery** (DR) is the plan for restoring service after such a loss, measured by **RPO** (how much recent data you may lose) and **RTO** (how long you may be down).",
+    "origin": "RPO and RTO come from business-continuity planning in banks and large enterprises in the 1970s and 1980s, once organizations depended on mainframes. Cloud providers now organize their infrastructure into regions and availability zones so customers can design for these failures.",
+    "explain": [
+      "**RPO** — recovery point objective: “we may lose at most 5 minutes of data.” It depends on how often and how quickly you copy data elsewhere. **RTO** — recovery time objective: “we must be serving again within 1 hour.” It depends on how quickly you can fail over.",
+      "**Active–passive**: one region serves traffic and another stands by, receiving copies of the data. Cheaper and simpler, but failover takes time, and asynchronous copies mean the last few seconds of data may be lost.",
+      "**Active–active**: several regions serve traffic at the same time. Faster recovery and lower latency for users far away, but writes in two places can conflict, so you need conflict rules or per-user “home” regions.",
+      "Synchronous cross-region writes give RPO = 0 but add the round-trip time between regions (often 50–100 ms) to every write. Choose per type of data."
+    ],
+    "analogy": "Keeping important documents both at home and in a bank safe deposit box. How recently you updated the copy in the bank is your RPO; how long it takes to drive there and get it is your RTO.",
+    "example": {
+      "title": "A region outage for an online shop",
+      "steps": [
+        "Setup: primary region us-east, standby region us-west, asynchronous replication about 2 seconds behind. Targets: RPO 1 minute, RTO 30 minutes.",
+        "us-east goes down at 14:00.",
+        "On-call engineers check how far behind us-west is (2 seconds — within the RPO) and promote it to primary.",
+        "DNS and load balancers move traffic; the shop is back at 14:20 — RTO met.",
+        "Orders from the last 2 seconds before the outage are reconciled from payment provider records afterwards."
+      ]
+    },
+    "mistakes": [
+      "Treating replication as a backup — a bad delete replicates too.",
+      "Never testing failover, then discovering in a real outage that it doesn’t work.",
+      "Forgetting failback: moving back to the original region is a second risky migration."
+    ],
+    "takeaways": [
+      "RPO = data you may lose; RTO = time you may be down.",
+      "Active–passive is simpler; active–active is faster but must handle conflicts.",
+      "A DR plan you haven’t tested is a guess."
+    ]
+  },
+  "observability": {
+    "definition": "**Observability** is how well you can understand what is happening inside a system from what it reports: **metrics** (numbers over time), **logs** (records of individual events) and **traces** (the path of one request across services).",
+    "origin": "The term comes from control theory: Rudolf Kálmán defined observability mathematically in 1960. In software, Google’s Dapper paper (2010) introduced large-scale distributed tracing, and Google’s SRE book (2016) named the “four golden signals”: latency, traffic, errors and saturation.",
+    "explain": [
+      "**Metrics** are cheap and fast: request rate, error rate, latency percentiles, CPU, queue length. They tell you *that* something is wrong and when it started.",
+      "**Logs** describe single events in detail: “order 501 failed: card declined”. They tell you *what* happened to particular requests. Structured logs (key–value fields) are far easier to search than free text.",
+      "**Traces** follow one request through every service it touches, with the time spent in each. In a system with many services, they tell you *where* the time went.",
+      "Good practice: alert on symptoms users feel (error rate, latency, SLO burn), not on every internal number. Add business signals (orders per minute) and saturation signals (queue age, pool usage). Never log secrets or personal data."
+    ],
+    "analogy": "A car dashboard (metrics) tells you the engine is overheating; the mechanic’s logbook (logs) lists what happened on each trip; a GPS trail (trace) shows exactly where you were stuck.",
+    "example": {
+      "title": "Diagnose a latency increase",
+      "steps": [
+        "Metric alert: checkout p99 latency went from 300 ms to 2 s at 10:05.",
+        "The deploy history shows a release at 10:03 — a lead, not yet proof.",
+        "Traces of slow requests show 1.7 s spent in one database query in the pricing service.",
+        "Logs for those requests show a new query without an index on `region_id`.",
+        "Roll back, confirm latency recovers, then add the index and a performance test for it."
+      ]
+    },
+    "mistakes": [
+      "Putting user IDs or request IDs as metric labels (high cardinality), which overwhelms the metric system.",
+      "Logging passwords, tokens or personal data.",
+      "Alerting on causes (CPU 80%) rather than on user impact."
+    ],
+    "takeaways": [
+      "Metrics say *that*, logs say *what*, traces say *where*.",
+      "Alert on user-facing symptoms, and attach a runbook.",
+      "Correlate with deploys, but confirm with evidence."
+    ]
+  },
+  "migration": {
+    "definition": "A **zero-downtime change** updates a database schema or an API while the service keeps running, by making every step compatible with both the old and the new code. The usual recipe is **expand → migrate → contract**.",
+    "origin": "Pramod Sadalage and Scott Ambler’s book Refactoring Databases (2006) described evolutionary, step-by-step database changes. Danilo Sato named the general technique “parallel change” (expand and contract) in a 2014 article on Martin Fowler’s website.",
+    "explain": [
+      "During a deploy, old and new versions of your code run **at the same time** — some servers are updated, others aren’t yet. Any change that breaks the old code causes errors for part of your users.",
+      "**Expand**: add the new thing without removing the old (a new column, a new field, a new endpoint). Old code ignores it, so nothing breaks.",
+      "**Migrate**: deploy code that writes to both old and new, backfill existing rows in small batches, verify the data matches, then switch reads to the new version.",
+      "**Contract**: once nothing uses the old version — and you are sure you won’t roll back — remove it. Destructive steps go last, because they are the ones you cannot undo."
+    ],
+    "analogy": "Replacing a bridge: build the new bridge next to the old one, send traffic over both while you check the new one, and only demolish the old bridge when everyone uses the new one.",
+    "example": {
+      "title": "Rename column `fullname` to `display_name`",
+      "steps": [
+        "Expand: `ALTER TABLE users ADD COLUMN display_name` (nullable). Nothing breaks.",
+        "Deploy code that writes both columns and still reads `fullname`.",
+        "Backfill: copy `fullname` into `display_name` in batches of 1,000 rows, then check that every row matches.",
+        "Deploy code that reads `display_name`. Watch errors; rollback is still safe because both columns are written.",
+        "Weeks later, contract: stop writing `fullname`, then drop it."
+      ]
+    },
+    "mistakes": [
+      "Renaming or dropping a column in one step while old code is still running.",
+      "Backfilling in one huge transaction that locks the table.",
+      "Dropping old data before the rollback window has passed."
+    ],
+    "takeaways": [
+      "Old and new code always run together during a deploy.",
+      "Expand, migrate, contract — destructive steps last.",
+      "Each step should be safe to roll back on its own."
+    ]
+  },
+  "security": {
+    "definition": "**Security boundaries** are the points in a system where you check who someone is (**authentication**) and what they are allowed to do (**authorization**), so that one user or one customer organization (a **tenant**) can never read or change another’s data.",
+    "origin": "Jerome Saltzer and Michael Schroeder’s paper “The Protection of Information in Computer Systems” (1975) set out principles still used today, including **least privilege** and **complete mediation** (check every access). OWASP’s 2021 Top 10 ranks “Broken Access Control” as the number-one web application risk.",
+    "explain": [
+      "**Authentication** answers “who are you?” (passwords, tokens, single sign-on). **Authorization** answers “may you do *this* to *that*?” Logging in is not permission to see everything.",
+      "The classic bug is the **insecure direct object reference**: `GET /orders/1002` returns order 1002 to anyone who is logged in, without checking whether it belongs to them. Changing the number in the URL exposes other people’s data.",
+      "Check permission on **every** request, on the server, against the specific resource. In multi-tenant systems, add the tenant ID to every data query, so a missing check fails closed instead of leaking.",
+      "Also: give each service only the permissions it needs (least privilege), validate input, keep secrets in a secret store rather than in code, and keep an audit log of sensitive actions."
+    ],
+    "analogy": "A hotel key card proves you are a guest (authentication), but it opens only your own room (authorization). A card that opened every room after check-in would be a disaster.",
+    "example": {
+      "title": "Fix an order-viewing endpoint",
+      "steps": [
+        "Bug: `GET /orders/:id` runs `SELECT * FROM orders WHERE id = :id`.",
+        "Alice (user 7) requests `/orders/1002`, which belongs to Bob — and sees Bob’s address.",
+        "Fix: `SELECT * FROM orders WHERE id = :id AND user_id = :current_user`. A missing row returns 404, which also hides that the order exists.",
+        "Add a test: user 7 requests another user’s order and must get 404.",
+        "Defense in depth: database row-level security enforces the same rule even if a future query forgets it."
+      ]
+    },
+    "mistakes": [
+      "Treating authentication as authorization.",
+      "Checking permissions only in the user interface.",
+      "Testing only that allowed users succeed, never that other users are refused."
+    ],
+    "takeaways": [
+      "Authenticate the identity; authorize every action on every resource.",
+      "Scope every query by owner or tenant.",
+      "Write negative tests: the wrong user must be refused."
+    ]
+  }
+}

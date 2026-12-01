@@ -1,0 +1,467 @@
+{
+  "btree": {
+    "definition": "A **B-tree** is a balanced search tree whose nodes are wide — each holds hundreds of sorted keys and has hundreds of children — so any key can be found by reading just a few disk pages. In a **B+ tree**, the variant almost all databases use, the data lives only in the bottom level (the leaves), and the leaves are linked in order.",
+    "origin": "Rudolf Bayer and Edward McCreight invented the B-tree in 1970 at Boeing Research Labs (published in 1972). Douglas Comer’s 1979 survey “The Ubiquitous B-Tree” already called it the standard index structure. Today it is the default index in PostgreSQL, MySQL/InnoDB, SQLite, Oracle and SQL Server.",
+    "explain": [
+      "Disks — even SSDs — read data in **pages** of about 4–16 KB, and each page read is slow compared with working in memory. A binary search tree has only two children per node, so finding one of a million keys takes about 20 node visits, which could mean 20 page reads.",
+      "A B-tree packs a whole page into each node: hundreds of keys and child pointers. With 100 children per node, three levels reach 100 × 100 × 100 = **1 million** leaves. A lookup reads about 3–4 pages, and the top levels are usually already in memory.",
+      "In a **B+ tree** the upper levels hold only separator keys used to steer the search, and every row (or a pointer to it) sits in a leaf. Leaves are linked left to right, so a **range query** (“orders from March”) finds the first leaf and then just walks sideways.",
+      "The tree stays **balanced**: when a leaf is full, it splits in two and pushes a separator key up to its parent. Every leaf is always the same distance from the root, so every lookup costs about the same."
+    ],
+    "analogy": "A dictionary’s thumb-index and page headers: from the letter tab you jump to the right section, then the right page, then the word — three hops for 100,000 words, never reading pages one by one.",
+    "example": {
+      "title": "Find key 45 in a small B+ tree",
+      "steps": [
+        "Root page holds separators [30 | 60]. 45 is ≥ 30 and < 60, so follow the middle pointer.",
+        "That leaf holds [30, 45]. 45 is found — two page reads in total.",
+        "Range query 20 to 70: find the leaf containing 20, then walk the linked leaves: [10, 20] → [30, 45] → [60, 75], stopping after 70.",
+        "Insert 50 when the middle leaf is full: split it into [30, 45] and [50, …] and add separator 50 to the root.",
+        "Scale it up: with 100 keys per node, 4 levels index 100 million rows."
+      ]
+    },
+    "mistakes": [
+      "Thinking a B-tree is a binary tree — the B does not mean binary.",
+      "Forgetting that every index must be updated on each insert, so more indexes mean slower writes.",
+      "Random primary keys (like random UUIDs) cause page splits all over the tree; sequential keys append neatly."
+    ],
+    "takeaways": [
+      "Wide nodes → shallow tree → few page reads per lookup.",
+      "B+ trees keep data in linked leaves, ideal for range scans.",
+      "Balanced by splitting, so every lookup costs about the same."
+    ]
+  },
+  "lsm": {
+    "definition": "A **log-structured merge tree** (LSM tree) is a storage design that makes writes fast: it collects new writes in memory, writes them to disk in large sorted files, and later merges those files in the background (**compaction**).",
+    "origin": "Patrick O’Neil, Edward Cheng, Dieter Gawlick and Elizabeth O’Neil published the LSM tree in 1996. Google’s Bigtable (2006) made the design famous; LevelDB (2011), Facebook’s RocksDB (2012), Cassandra and many other databases use it today.",
+    "explain": [
+      "A B-tree updates data **in place**, which means reading and rewriting a page at a random disk location for each write. An LSM tree never updates in place; it only appends.",
+      "**Write path**: first append the change to a write-ahead log (for crash safety), then insert it into the **memtable**, a sorted structure in memory. When the memtable is full (say 64 MB), write it to disk in one go as an immutable sorted file called an **SSTable**.",
+      "**Read path**: look in the memtable first, then in the SSTables from newest to oldest; the first match wins, because newer files hold newer values. To avoid opening every file, each SSTable has a **Bloom filter** that says “definitely not here” for most keys.",
+      "**Compaction** merges SSTables in the background: it keeps only the newest version of each key and drops deleted ones. A delete is written as a marker called a **tombstone**, which hides older values until compaction can remove them safely."
+    ],
+    "analogy": "Instead of filing every new paper into the right folder immediately, you drop papers in an in-tray, sort the tray into a bundle each evening, and on weekends merge the bundles into the main archive.",
+    "example": {
+      "title": "Write, overwrite and delete a key",
+      "steps": [
+        "`PUT A=1` → appended to the WAL and placed in the memtable.",
+        "The memtable fills and is flushed as SSTable #1, containing A=1.",
+        "`PUT A=2` → memtable; later flushed as SSTable #2 containing A=2.",
+        "`GET A` → not in the memtable; SSTable #2 (newest) has A=2 → return 2. The old A=1 is ignored.",
+        "`DELETE A` writes a tombstone. Compaction later merges #1, #2 and the tombstone, and A disappears completely."
+      ]
+    },
+    "mistakes": [
+      "Ignoring compaction cost: it uses disk bandwidth and, if it falls behind, slows or stalls writes.",
+      "Expecting reads to be as cheap as in a B-tree — a read may check several files.",
+      "Removing tombstones too early, which makes deleted data come back from older files."
+    ],
+    "takeaways": [
+      "Write to memory, flush sorted files, merge later.",
+      "Fast writes; reads check memtable then newest-to-oldest files.",
+      "Bloom filters and compaction keep reads manageable."
+    ]
+  },
+  "amplification": {
+    "definition": "**Amplification** measures how much extra work a storage engine does compared with what you asked for. **Write amplification**: bytes written to disk ÷ bytes of data you wrote. **Read amplification**: disk reads per lookup. **Space amplification**: disk space used ÷ size of the live data.",
+    "origin": "“Write amplification” became a common term around 2008–2009 for flash SSDs, which must erase whole blocks before rewriting them. Database engineers adopted it to compare storage engines, and the 2016 “RUM conjecture” (Athanassoulis and colleagues) argued that no design can minimize read, update and memory (space) overhead all at once.",
+    "explain": [
+      "You write a 100-byte row, but the disk may write far more: the log entry, the whole 8 KB page containing the row, and in an LSM tree the same row again each time compaction rewrites its file.",
+      "**Write amplification** wears out SSDs and uses up disk bandwidth. **Read amplification** makes lookups slow (an LSM tree may check several files). **Space amplification** costs money (old versions waiting for compaction take space).",
+      "The three pull against each other. Compacting aggressively lowers read and space amplification but raises write amplification. Compacting lazily does the opposite.",
+      "B-trees typically have low read amplification but high write amplification for small random updates (whole-page rewrites). LSM trees typically have low write cost per write but higher read and space amplification, controlled by Bloom filters and compaction."
+    ],
+    "analogy": "Correcting one word in a printed book means reprinting the whole page (write amplification). Keeping corrections on sticky notes is quick, but readers must check all the notes (read amplification) and the book gets thicker (space amplification).",
+    "example": {
+      "title": "Estimate write amplification in a levelled LSM tree",
+      "steps": [
+        "You write 1 GB of new data.",
+        "It is written once to the WAL and once when the memtable is flushed: 2 GB so far.",
+        "With about 4 levels, each piece of data is rewritten by compaction several times as it moves down — say about 10 rewrites in total.",
+        "Physical writes ≈ 2 GB + 10 GB = 12 GB → write amplification ≈ **12×**.",
+        "If write bandwidth is limited, choose a lazier compaction strategy (tiered), accepting more files per read and more space used."
+      ]
+    },
+    "mistakes": [
+      "Mixing up levels: SSD-internal amplification is separate from database amplification and multiplies with it.",
+      "Optimizing one kind of amplification without measuring the other two.",
+      "Ignoring compaction backlog until writes stall."
+    ],
+    "takeaways": [
+      "Write, read and space amplification trade against each other.",
+      "Choose a storage engine and settings by your workload’s read/write mix.",
+      "Measure: bytes written, files per read, space per live byte."
+    ]
+  },
+  "bloom": {
+    "definition": "A **Bloom filter** is a compact bit array that answers “is this item in the set?” with either **“definitely not”** or **“probably yes”**. It never gives a false “no”, but occasionally gives a false “yes” (a false positive).",
+    "origin": "Burton Howard Bloom described it in 1970 in “Space/Time Trade-offs in Hash Coding with Allowable Errors”. His example was a hyphenation program that could skip a slow dictionary lookup for most words. Today it is in LSM databases, web caches, browsers and network routers.",
+    "explain": [
+      "Start with **m** bits, all set to 0, and **k** different hash functions. To **add** an item, hash it with each function and set those k bit positions to 1.",
+      "To **check** an item, hash it the same way. If any of those k bits is 0, the item was **never added** — certain. If all are 1, it was **probably** added, but those bits might have been set by other items.",
+      "The false-positive rate depends on how full the filter is: about **(1 − e^(−kn/m))^k** for n items. Around 10 bits per item with 7 hash functions gives about 1% false positives — far smaller than storing the items themselves.",
+      "Databases use them to avoid pointless disk reads: before opening an SSTable to look for a key, check that file’s Bloom filter; most files say “definitely not”. Standard Bloom filters can’t delete items, because clearing a bit might erase evidence of other items."
+    ],
+    "analogy": "A nightclub guest list kept only as initials. If your initials aren’t on it, you are certainly not invited. If they are, you probably are — but someone else might share your initials, so the bouncer checks the full list.",
+    "example": {
+      "title": "A tiny filter with 10 bits and 2 hash functions",
+      "steps": [
+        "Add “cat”: hashes give positions 1 and 6 → set bits 1 and 6.",
+        "Add “dog”: positions 3 and 6 → set bit 3 (bit 6 is already 1).",
+        "Check “cow”: positions 2 and 6. Bit 2 is 0 → “cow” is **definitely not** in the set. No disk read needed.",
+        "Check “bee”: positions 1 and 3 — both are 1 (set by cat and dog) → “probably yes”. We check the disk and find no bee: a **false positive**.",
+        "As more items are added, more bits become 1 and false positives become more common, so size the filter for the expected number of items."
+      ]
+    },
+    "mistakes": [
+      "Treating “probably yes” as “yes”.",
+      "Trying to delete by clearing bits (use a counting Bloom filter or a cuckoo filter instead).",
+      "Overfilling the filter, so almost every bit is 1 and it says “maybe” to everything."
+    ],
+    "takeaways": [
+      "No false negatives; tunable rate of false positives.",
+      "About 10 bits per item → about 1% false positives.",
+      "Used to skip expensive lookups for things that aren’t there."
+    ]
+  },
+  "index": {
+    "definition": "An **index** is an extra, sorted data structure (usually a B-tree) that lets the database find rows without scanning the whole table. A **composite index** covers several columns in a fixed order; a **covering index** contains every column a query needs, so the table itself doesn’t have to be read.",
+    "origin": "IBM’s System R project (1970s) established B-tree indexes and cost-based use of them in relational databases. Markus Winand’s book and website “Use The Index, Luke” (from 2011) became a popular practical guide to designing them.",
+    "explain": [
+      "Without an index, `WHERE customer_id = 42` has to read every row in the table. With an index on `customer_id`, the database jumps straight to the matching entries, much like using a book’s index instead of reading every page.",
+      "A **composite index** on `(customer_id, created_at)` is sorted by customer first, then by date within each customer — like a phone book sorted by surname, then first name.",
+      "That order matters. The index helps `customer_id = 42` and `customer_id = 42 AND created_at > '2026-01-01'`, and returns that customer’s orders already sorted by date. It does **not** help `created_at > '2026-01-01'` alone, just as a phone book sorted by surname can’t quickly find everyone called “Sam”. This is the **leftmost prefix** rule.",
+      "A **covering index** includes every column the query reads, so the database answers from the index alone (an index-only scan). But every index slows down inserts and updates and takes space, so add indexes for real queries, not just in case."
+    ],
+    "analogy": "A phone book sorted by (surname, first name). Finding “Khan, Sara” is instant; finding everyone named “Sara” means reading the whole book.",
+    "example": {
+      "title": "Index a “latest orders” page",
+      "steps": [
+        "Query: `SELECT id, total FROM orders WHERE customer_id = 42 ORDER BY created_at DESC LIMIT 20`.",
+        "Without an index: scan 50 million rows, keep customer 42’s rows, sort them. Seconds.",
+        "Index on `(customer_id, created_at)`: jump to customer 42, read the last 20 entries in date order. Milliseconds, and no sort step.",
+        "Make it covering with `INCLUDE (total)` (PostgreSQL) so the table isn’t touched at all.",
+        "A query filtering only on `created_at` still can’t use this index efficiently — it needs its own index if it matters."
+      ]
+    },
+    "mistakes": [
+      "Putting columns in the wrong order in a composite index.",
+      "Indexing every column, which slows writes and wastes space.",
+      "Wrapping the indexed column in a function (`WHERE lower(email) = …`) so the plain index can’t be used."
+    ],
+    "takeaways": [
+      "Indexes trade write speed and space for fast reads.",
+      "Composite indexes follow the leftmost-prefix rule; equality columns first, range or sort columns after.",
+      "Covering indexes avoid reading the table at all."
+    ]
+  },
+  "query-plan": {
+    "definition": "A **query plan** is the step-by-step strategy the database chooses to run a SQL query — which indexes to use, in which order to join tables, how to sort. **Selectivity** is the fraction of rows a condition matches; the optimizer uses it to choose the plan.",
+    "origin": "Patricia Selinger and colleagues at IBM described the first cost-based optimizer for System R in 1979. Their approach — estimate the cost of many possible plans using table statistics and pick the cheapest — is still how PostgreSQL, MySQL and Oracle optimizers work.",
+    "explain": [
+      "SQL says *what* you want, not *how* to get it. The optimizer considers many possible plans and estimates the cost of each using statistics: how many rows the table has and how values are distributed.",
+      "**Selectivity** drives the choice. If `status = 'refunded'` matches 0.1% of rows, an index lookup is cheap. If `status = 'paid'` matches 90%, reading the whole table in order is cheaper than jumping around the index 90 million times.",
+      "`EXPLAIN` shows the chosen plan; `EXPLAIN ANALYZE` actually runs the query and shows real row counts and timings next to the estimates. A big gap between estimated and actual rows usually explains a bad plan.",
+      "Common causes of bad plans: stale statistics (run `ANALYZE`), skewed data, columns that are correlated (city and postcode), or a query written so the index can’t be used."
+    ],
+    "analogy": "A sat-nav choosing a route. It picks the motorway based on its traffic data; if that data is out of date, it confidently sends you into a jam.",
+    "example": {
+      "title": "Debug a slow query",
+      "steps": [
+        "Query: `SELECT * FROM orders WHERE status = 'refunded' AND created_at > now() - interval '7 days'`.",
+        "`EXPLAIN ANALYZE` shows a sequential scan of 40 million rows taking 9 seconds.",
+        "The plan estimated 2 million matching rows; the actual number was 300. The statistics are stale after a big data import.",
+        "Run `ANALYZE orders`. The new plan uses the index on `(status, created_at)`: 4 ms.",
+        "Add an alert on slow queries, and make sure statistics are refreshed after bulk loads."
+      ]
+    },
+    "mistakes": [
+      "Running `EXPLAIN ANALYZE` on an `UPDATE` or `DELETE` in production — it really executes the change.",
+      "Assuming an index is always used if it exists.",
+      "Reading only the estimates and ignoring actual row counts."
+    ],
+    "takeaways": [
+      "The optimizer picks plans from cost estimates based on statistics.",
+      "Selectivity decides index lookup versus full scan.",
+      "Compare estimated and actual rows to find the cause of a bad plan."
+    ]
+  },
+  "mvcc": {
+    "definition": "**Multi-version concurrency control** (MVCC) keeps several versions of each row, so a reader sees a consistent **snapshot** of the data as of a moment in time while writers create new versions in parallel.",
+    "origin": "David Reed described multi-version timestamps in his 1978 MIT doctoral thesis, and Philip Bernstein and Nathan Goodman analysed it in 1981. InterBase (early 1980s) was among the first commercial databases to use it; PostgreSQL, Oracle, MySQL/InnoDB and SQL Server (snapshot isolation) use it today.",
+    "explain": [
+      "With simple locking, a long report reading a table blocks anyone updating it, and the other way round. MVCC avoids this: an update doesn’t overwrite the row, it creates a **new version** tagged with the ID of the transaction that wrote it.",
+      "Each transaction gets a **snapshot**: the set of transactions that had committed when it started (or when its current statement started, depending on isolation level). When reading a row, it picks the newest version that was committed in its snapshot and ignores newer ones.",
+      "So readers don’t block writers and writers don’t block readers. Two writers updating the **same** row still conflict — one must wait or fail.",
+      "Old versions must be cleaned up once no running transaction can still see them (PostgreSQL’s **VACUUM**, InnoDB’s purge). A transaction that stays open for hours prevents that cleanup, and tables bloat."
+    ],
+    "analogy": "A shared document with version history. Someone reviewing “the version from 9:00” keeps seeing that version while others keep editing; they don’t block each other.",
+    "example": {
+      "title": "A report and a deposit at the same time",
+      "steps": [
+        "Account balance is $100 (version written by transaction 10).",
+        "Transaction 20 starts a long report. Its snapshot includes transaction 10.",
+        "Transaction 21 deposits $200: it writes a new version, $300, and commits.",
+        "Transaction 20 reads the account again and still sees **$100** — transaction 21 isn’t in its snapshot. Its report is internally consistent.",
+        "A new transaction 22 sees $300. Once transaction 20 finishes, the $100 version can be cleaned up."
+      ]
+    },
+    "mistakes": [
+      "Believing readers *never* block anything — schema changes and explicit locks still do.",
+      "Leaving transactions open (for example, idle in a connection pool), which blocks cleanup.",
+      "Assuming a snapshot prevents every anomaly; write skew is still possible."
+    ],
+    "takeaways": [
+      "Writes create new row versions; readers see a snapshot.",
+      "Readers and writers don’t block each other.",
+      "Old versions need cleanup; avoid long-running transactions."
+    ]
+  },
+  "isolation": {
+    "definition": "**Isolation levels** define how much concurrent transactions can see of each other’s work. Weaker levels are faster but allow **anomalies** — wrong results caused by interleaving. **Serializable**, the strongest, guarantees the result is the same as if transactions ran one at a time.",
+    "origin": "The SQL-92 standard defined four levels (read uncommitted, read committed, repeatable read, serializable) by which anomalies they prevent. In 1995 Berenson, Bernstein, Gray and colleagues showed in “A Critique of ANSI SQL Isolation Levels” that the definitions were incomplete, and described snapshot isolation and write skew. Cahill, Röhm and Fekete’s serializable snapshot isolation (2008) is what PostgreSQL uses for serializable since 2011.",
+    "explain": [
+      "**Dirty read**: seeing another transaction’s uncommitted change. **Non-repeatable read**: reading the same row twice and getting different values. **Phantom**: running the same query twice and getting a different set of rows. **Lost update**: two read-modify-write cycles overwriting each other.",
+      "**Read committed** (PostgreSQL’s default) prevents dirty reads only. **Repeatable read** / snapshot isolation gives each transaction a stable snapshot. **Serializable** prevents all anomalies, at the cost of some transactions being aborted and needing a retry.",
+      "The sneaky one is **write skew**: two transactions each read the same data, each make a decision that looks valid on its own, and each write *different* rows. Snapshot isolation doesn’t notice a conflict, because no row was written twice.",
+      "Level names differ between databases (MySQL’s repeatable read is not PostgreSQL’s), so check what your database actually guarantees."
+    ],
+    "analogy": "Two waiters each check the reservation book, see one free table, and each give it to a different couple. Each check was correct when it was made; together they double-book the table.",
+    "example": {
+      "title": "Write skew: the on-call doctors",
+      "steps": [
+        "Rule: at least one doctor must be on call. Alice and Bob are both on call.",
+        "Transaction A (Alice): counts on-call doctors → 2. “OK, I can leave.” Sets Alice = off.",
+        "Transaction B (Bob), at the same moment, with its own snapshot: counts → 2. Sets Bob = off.",
+        "Both commit under snapshot isolation — they changed different rows, so nothing conflicts. Now **zero** doctors are on call.",
+        "Fix: run at serializable (one transaction is aborted and retried), or lock the rows being checked with `SELECT … FOR UPDATE`."
+      ]
+    },
+    "mistakes": [
+      "Assuming the default level is serializable — it usually isn’t.",
+      "Using serializable without retrying aborted transactions.",
+      "Trusting that two levels with the same name behave the same in different databases."
+    ],
+    "takeaways": [
+      "Weaker isolation = faster, but more anomalies.",
+      "Write skew survives snapshot isolation.",
+      "Protect invariants with serializable + retries, or explicit locks."
+    ]
+  },
+  "locking": {
+    "definition": "**Pessimistic concurrency** locks a record before changing it, so nobody else can change it at the same time. **Optimistic concurrency** doesn’t lock; it checks at save time that nobody changed the record since it was read, and fails if they did.",
+    "origin": "Two-phase locking — the classic pessimistic method — was formalized by Eswaran, Gray, Lorie and Traiger at IBM in 1976. H. T. Kung and John Robinson proposed optimistic concurrency control in 1981. Web frameworks such as Rails and Hibernate adopted optimistic “version columns” widely.",
+    "explain": [
+      "The problem both solve is the **lost update**: two users load the same record, both edit it, both save — and the second save silently erases the first.",
+      "**Pessimistic**: `SELECT … FOR UPDATE` locks the row; anyone else who wants to change it waits until you commit. Safe, but locks held for a long time make others wait, and locks taken in different orders can deadlock.",
+      "**Optimistic**: add a `version` column. Read the row with its version (say 7). Save with `UPDATE … SET …, version = 8 WHERE id = … AND version = 7`. If another transaction has already changed it, the version is no longer 7 and **0 rows** are updated — so you reload and retry, or show the user a conflict.",
+      "Rule of thumb: optimistic when conflicts are rare and retries are cheap (most web forms); pessimistic when conflicts are frequent (a hot inventory counter), or when retrying is expensive."
+    ],
+    "analogy": "Pessimistic: you take the only key to the meeting room before using it. Optimistic: you just walk in, but if the room’s booking has changed since you checked, you step out and try again.",
+    "example": {
+      "title": "Two editors save the same product",
+      "steps": [
+        "Ana and Ben both open product 9 at version 7 (price $10).",
+        "Ana saves price $12: `UPDATE products SET price = 12, version = 8 WHERE id = 9 AND version = 7` → 1 row updated.",
+        "Ben saves price $11 with the same `WHERE … version = 7` → **0 rows** updated, because the version is now 8.",
+        "Ben’s app reloads, shows “Ana changed the price to $12”, and asks him what to do.",
+        "Without the version check, Ben’s $11 would have silently replaced Ana’s change."
+      ]
+    },
+    "mistakes": [
+      "Ignoring the “0 rows updated” result, which hides the conflict.",
+      "Holding a lock while calling a slow external service.",
+      "Using optimistic concurrency on a very hot row, so most attempts fail and retry endlessly."
+    ],
+    "takeaways": [
+      "Both prevent lost updates.",
+      "Pessimistic = lock first; optimistic = check a version at write time.",
+      "Choose by how often conflicts happen and how costly a retry is."
+    ]
+  },
+  "wal": {
+    "definition": "A **write-ahead log** (WAL) is an append-only file where a database records every change **before** changing the data files. After a crash, the database replays the log to recover every committed change.",
+    "origin": "Logging for recovery was used in IBM’s IMS and System R in the 1970s. C. Mohan and colleagues at IBM published ARIES in 1992, the recovery algorithm that most modern databases follow, directly or loosely.",
+    "explain": [
+      "Data files are updated in pages scattered across the disk, and the database keeps changed pages in memory for speed. If power fails before those pages are written, the changes would be lost — or half-written.",
+      "The rule is simple: **write the log first**. A commit is acknowledged only after its log record has been flushed to durable storage (`fsync`). Appending to one file sequentially is fast, much faster than writing scattered pages.",
+      "On restart, the database reads the log: changes from committed transactions that hadn’t reached the data files are **redone**; changes from transactions that never committed are **undone**.",
+      "A **checkpoint** periodically writes all changed pages to the data files and notes the position in the log, so recovery only has to replay the log from the last checkpoint — and older log segments can be recycled. The same log also feeds replication and change data capture."
+    ],
+    "analogy": "A shopkeeper notes every sale in a notebook before putting money in the till. If the till is knocked over, the notebook tells exactly how much should be there.",
+    "example": {
+      "title": "Crash between commit and page write",
+      "steps": [
+        "Transaction 77 updates balance 100 → 70. The database appends “T77: account 5 = 70” and “T77 commit” to the WAL and flushes it.",
+        "The client is told “committed”. The changed page is still only in memory.",
+        "The server loses power.",
+        "On restart, recovery starts from the last checkpoint, finds T77’s committed record, and redoes it: account 5 = 70.",
+        "A transaction that had logged changes but no commit record is undone. The data is consistent again."
+      ]
+    },
+    "mistakes": [
+      "Turning off synchronous commit or fsync for speed without accepting that acknowledged writes can be lost.",
+      "Treating the WAL as a backup — it is on the same server as the data.",
+      "Letting WAL fill the disk when replicas or archiving fall behind."
+    ],
+    "takeaways": [
+      "Log first, data pages later.",
+      "A commit is durable once its log record is flushed.",
+      "Recovery = replay the log from the last checkpoint."
+    ]
+  },
+  "transactions": {
+    "definition": "A **transaction** is a group of database operations that is treated as one unit. **ACID** names its guarantees: **Atomicity** (all or nothing), **Consistency** (declared rules stay true), **Isolation** (concurrent transactions don’t interfere badly) and **Durability** (committed data survives crashes).",
+    "origin": "Jim Gray described the transaction concept and its properties in his 1981 paper “The Transaction Concept: Virtues and Limitations” (naming atomicity, consistency and durability). Theo Härder and Andreas Reuter coined the acronym ACID in 1983, adding isolation. Gray received the Turing Award in 1998 largely for this work.",
+    "explain": [
+      "**Atomicity**: a money transfer debits one account and credits another. If anything fails in between, the whole transaction is rolled back — you never end up with only the debit.",
+      "**Consistency**: constraints you declared (foreign keys, `CHECK balance >= 0`, unique keys) hold before and after. The database enforces only the rules you declare; business rules you didn’t write down are your job.",
+      "**Isolation**: concurrent transactions behave as if they were separated, to the degree set by the isolation level. **Durability**: once the database says “committed”, the data survives a crash, thanks to the write-ahead log.",
+      "ACID covers only that one database. Sending an email or charging a card in another service inside a transaction doesn’t make *that* action atomic — if the transaction rolls back, the email is still sent."
+    ],
+    "analogy": "A vending machine sale: you pay and get the snack, or you get your money back. It should never keep your money and the snack.",
+    "example": {
+      "title": "Transfer $30 without ever going negative",
+      "steps": [
+        "BEGIN.",
+        "`UPDATE accounts SET balance = balance - 30 WHERE id = 1 AND balance >= 30` → check that exactly 1 row was updated; otherwise ROLLBACK (insufficient funds).",
+        "`UPDATE accounts SET balance = balance + 30 WHERE id = 2`.",
+        "COMMIT. Both changes become visible together.",
+        "If the server crashes after the first update but before COMMIT, recovery undoes it — the $30 doesn’t vanish."
+      ]
+    },
+    "mistakes": [
+      "Expecting the database to enforce rules you never declared.",
+      "Calling external services inside a transaction and assuming they roll back too.",
+      "Keeping transactions open while waiting for a user or a network call."
+    ],
+    "takeaways": [
+      "ACID = all-or-nothing, declared rules hold, controlled interleaving, survives crashes.",
+      "Put invariants in constraints or conditional updates.",
+      "ACID stops at the database’s edge."
+    ]
+  },
+  "joins": {
+    "definition": "A **join** combines rows from two tables that match on a condition. Databases have three main **join algorithms**: **nested loop**, **hash join** and **merge join**, and the optimizer picks one depending on table sizes, indexes and sort order.",
+    "origin": "Nested-loop and sort-merge joins were used in IBM’s System R in the 1970s. Hash joins came out of 1980s database-machine research (the GRACE hash join, 1983, and work by DeWitt and colleagues in 1984) and are now standard in every major database.",
+    "explain": [
+      "**Nested loop**: for each row in the outer table, find matching rows in the inner table. Fast when the outer side is small and the inner side has an index on the join column; terrible when both are large and unindexed (every pair is compared).",
+      "**Hash join**: read the smaller table and build an in-memory hash table keyed by the join column, then scan the larger table and look up each row. Excellent for large equality joins; if the hash table doesn’t fit in memory it **spills** to disk and slows down.",
+      "**Merge join**: if both inputs are sorted on the join key (for example, from indexes), walk them side by side like merging two sorted lists. Also works for some range conditions.",
+      "Hash joins only work for **equality** (`a.id = b.id`), because hashing can only match exact values. Outer joins and NULLs need care: NULL never equals NULL, so NULL keys never match."
+    ],
+    "analogy": "Matching guests to name tags: for a few guests, check each one against the alphabetical tag box (nested loop with index). For a thousand guests, first sort the tags into pigeonholes by first letter (hash), then match everyone quickly.",
+    "example": {
+      "title": "Same query, different best algorithms",
+      "steps": [
+        "Query: orders joined to customers on `customer_id`.",
+        "Case 1: `WHERE customers.country = 'IS'` matches 50 customers, and `orders.customer_id` is indexed → nested loop: 50 index lookups. Fastest.",
+        "Case 2: all 2 million customers and 80 million orders → hash join: build a hash table on customers, stream the orders through it.",
+        "Case 3: both tables are read through indexes sorted by `customer_id` → merge join without a sort step.",
+        "Seeing a nested loop over two big tables in `EXPLAIN` usually means a missing index or a bad row estimate."
+      ]
+    },
+    "mistakes": [
+      "Joining on columns of different types, which prevents index use.",
+      "Forgetting the index on the foreign key column.",
+      "Ignoring hash-join spills shown in the query plan."
+    ],
+    "takeaways": [
+      "Nested loop: small outer side + indexed inner side.",
+      "Hash join: big equality joins, needs memory.",
+      "Merge join: inputs already sorted on the key."
+    ]
+  },
+  "pagination": {
+    "definition": "**Pagination** returns a long list in pages. **Offset pagination** (`LIMIT 20 OFFSET 1000`) skips rows; **cursor** (or **keyset**) pagination remembers the last row of the previous page and asks for rows after it (`WHERE (created_at, id) < (…)`).",
+    "origin": "Offset pagination is as old as SQL’s `LIMIT`/`OFFSET`. Markus Winand popularized the name “keyset pagination” and campaigned against deep offsets (“No Offset”) on his site “Use The Index, Luke” in the 2010s; APIs such as Slack, Stripe and GitHub use cursors.",
+    "explain": [
+      "With `OFFSET 100000`, the database still has to find and throw away 100,000 rows before returning 20. Page 5,000 is much slower than page 1.",
+      "Offsets also give wrong results when data changes: if a new row is inserted at the top while the user is on page 2, every row shifts down by one, and page 3 repeats an item.",
+      "**Keyset**: sort by a unique, stable order — `(created_at, id)`, with `id` breaking ties — and use the last row seen as a cursor: `WHERE (created_at, id) < ('2026-11-30 10:00', 981) ORDER BY created_at DESC, id DESC LIMIT 20`. With a matching index, the database jumps straight to that point. Every page is equally fast.",
+      "The trade-off: you can’t jump to “page 57” directly — only next and previous. That suits infinite scroll and APIs well."
+    ],
+    "analogy": "A bookmark versus counting pages. With a bookmark you open exactly where you stopped; counting “page 312” from the start every time is slow, and wrong if someone added pages.",
+    "example": {
+      "title": "Page through a feed newest-first",
+      "steps": [
+        "Index: `(created_at DESC, id DESC)`.",
+        "Page 1: `ORDER BY created_at DESC, id DESC LIMIT 20`. The last row is (10:00, id 981) → return cursor `10:00|981`.",
+        "Page 2: `WHERE (created_at, id) < ('10:00', 981) ORDER BY … LIMIT 20`. The index seeks directly to the cursor.",
+        "A new post is published while the user reads — page 2 isn’t affected, because it starts strictly after row 981.",
+        "Encode the cursor (for example in base64) so clients treat it as an opaque token."
+      ]
+    },
+    "mistakes": [
+      "Sorting by a non-unique column without a tie-breaker, so rows with equal values are skipped or repeated.",
+      "Sorting by a column that changes (like “last updated”), which moves rows between pages.",
+      "Using deep offsets on large tables."
+    ],
+    "takeaways": [
+      "Offsets get slower with depth and shift when data changes.",
+      "Keyset cursors seek directly using an index.",
+      "Always sort by a unique, stable key combination."
+    ]
+  },
+  "normalization": {
+    "definition": "**Normalization** organizes a database so each fact is stored in exactly one place, which prevents contradictions when data changes. **Denormalization** deliberately copies data to make particular reads faster, accepting the work of keeping those copies up to date.",
+    "origin": "Edgar F. Codd introduced the relational model in 1970 and defined first, second and third normal forms in 1970–71. Boyce–Codd normal form followed in 1974. Codd received the Turing Award in 1981.",
+    "explain": [
+      "If a customer’s address is copied into each of their 50 orders, changing the address means updating 50 rows. Miss one and the database contradicts itself — an **update anomaly**.",
+      "Normalizing puts each fact in its own table, keyed properly: customers in one table, orders in another, linked by `customer_id`. The address exists once, so it can’t disagree with itself.",
+      "The cost is **joins**: building an order page now needs data from several tables. For most applications that is fine — databases are good at joins with the right indexes.",
+      "Denormalize when a specific read path is measured to be too slow or too frequent, and have a clear way to keep the copy correct (a trigger, a materialized view, or change data capture). Watch out: some apparent copies are actually **different facts**."
+    ],
+    "analogy": "Keeping one contact list on your phone instead of writing friends’ numbers inside every note. Change a number once and everything uses it.",
+    "example": {
+      "title": "Customer address versus shipping address",
+      "steps": [
+        "Normalized: `customers(id, name, address)` and `orders(id, customer_id, total)`.",
+        "The customer moves house → update one row. Every page that joins to `customers` shows the new address.",
+        "But an order shipped last year went to the **old** address. That is a historical fact, not a copy.",
+        "So `orders` stores its own `shipping_address`, captured at checkout. That isn’t harmful denormalization — it’s a separate fact.",
+        "Real denormalization: a `customer_order_count` column for a dashboard, kept up to date by CDC and rebuildable from `orders`."
+      ]
+    },
+    "mistakes": [
+      "Copying data “for speed” without measuring or having a plan to keep it correct.",
+      "Over-normalizing small lookup values into dozens of tiny tables.",
+      "Treating historical snapshots (like shipping address or price at purchase) as duplicates to remove."
+    ],
+    "takeaways": [
+      "Normalize so each fact lives in one place.",
+      "Denormalize only for measured read paths, with a rebuild mechanism.",
+      "A value at a point in time is a different fact from the current value."
+    ]
+  },
+  "backup": {
+    "definition": "A **backup** is an independent copy of your data that you can restore after deletion, corruption or disaster. **Point-in-time recovery** (PITR) combines a full backup with the saved transaction log, so you can restore the database to any moment — for example, one second before a bad `DELETE`.",
+    "origin": "Archiving database logs for recovery has been standard in enterprise databases since the 1980s; PostgreSQL added PITR in version 8.0 (2005). A famous warning: in January 2017 GitLab.com lost about six hours of production data after an accidental deletion, because several of its backup methods turned out not to be working.",
+    "explain": [
+      "A **replica** is not a backup. If someone runs `DELETE FROM users` by mistake, the replica deletes everything too, within milliseconds.",
+      "A **base backup** is a full copy taken at one moment (say every night). The **archived log** (WAL) records every change after that. To restore, load the base backup and replay the log up to exactly the moment you choose.",
+      "Store backups somewhere independent: a different account, a different region, ideally write-once so an attacker or a buggy script can’t delete them too.",
+      "A backup you have never restored is a hope, not a backup. Regularly restore into a separate environment, check the data, and time how long it takes — that is your real recovery time."
+    ],
+    "analogy": "A camera’s photo library synced to the cloud is a replica — delete a photo and it disappears everywhere. A dated USB copy in a drawer is a backup.",
+    "example": {
+      "title": "Recover from an accidental delete",
+      "steps": [
+        "At 14:32:10 a script deletes all rows from `invoices`. Replicas copy the delete immediately.",
+        "Last night’s base backup was taken at 02:00, and the WAL has been archived continuously since then.",
+        "Restore the base backup to a new server and replay the WAL up to 14:32:09.",
+        "Export the `invoices` table from the restored server and load it back into production.",
+        "Afterwards: add an alert for mass deletes, and schedule a monthly restore drill."
+      ]
+    },
+    "mistakes": [
+      "Treating a replica as a backup.",
+      "Never testing a restore.",
+      "Keeping backups in the same account or region as production."
+    ],
+    "takeaways": [
+      "Base backup + archived log = restore to any moment.",
+      "Backups must be independent of production.",
+      "Test restores regularly and measure how long they take."
+    ]
+  }
+}

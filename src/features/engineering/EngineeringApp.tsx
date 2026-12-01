@@ -1,18 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, BookOpenText, Boxes, Brain, CalendarCheck, Check, CodeXml,
-  Database, Flame, GitBranch, House, Layers, Library, Menu, Moon, Network, NotebookPen, Rocket, Route,
-  Search, Sun, Table2, Target, Users, Wrench, X,
+  Database, GitBranch, House, Layers, Lightbulb, Menu, Moon, Network, Rocket, Search, Sun, Table2, Users, Wrench, X,
 } from 'lucide-react';
-import { dayKey, enroll, formatGap, gapDays, isDue, schedule, statusFor, streak, type Card, type Rating } from './srs';
+import { dayKey, enroll, formatGap, gapDays, isDue, schedule, statusFor, type Card, type Rating } from './srs';
+import { FIGURES, LessonFigure } from './figures';
 import type { Handbook } from './handbook';
 import './engineering.css';
 
+type LessonText = {
+  definition: string; origin: string; explain: string[]; analogy: string;
+  example: { title: string; steps: string[]; code?: string }; mistakes: string[]; takeaways: string[];
+};
 type Item = {
   id: string; section: string; title: string; level: string; why: string; idea: string; example?: string; trap?: string;
   question: string; answer: string; links: string[]; diagram?: string; complexity?: string; variant?: string;
   function?: string; cases?: unknown[]; language?: string; code?: string; imports?: string;
   requirements?: string; scale?: string; architecture?: string; flow?: string; failures?: string; expected?: unknown;
+  lesson?: LessonText;
 };
 type Library = { version: string; sections: string[]; items: Item[]; paths: { title: string; ids: string[] }[]; references: { title: string; url: string }[] };
 type State = {
@@ -24,27 +29,32 @@ type Topic = { key: string; label: string; blurb: string; icon: ReactNode; group
 
 const STORE = 'engineering-field-guide-v1';
 const THEME = 'engineering-theme';
-const STATUSES = ['Not started', 'Learning', 'Review', 'Mastered'] as const;
+const LEARNED = 'Mastered';
 const STRUCTURES = new Set(['arrays', 'hashmap', 'heap', 'stack', 'graph', 'union', 'bloom', 'btree', 'lsm', 'trie']);
 const empty: State = { progress: {}, bookmarks: [], notes: {}, last: '', srs: {}, log: {} };
 const bySection = (section: string) => (item: Item) => item.section === section;
 
 const TOPICS: Topic[] = [
-  { key: 'system-design', label: 'System design', group: 'Theory', icon: <Network />, match: bySection('System design'), blurb: 'Scale, reliability and the trade-offs behind dependable services.' },
-  { key: 'databases', label: 'Databases', group: 'Theory', icon: <Database />, match: bySection('Databases'), blurb: 'Indexes, transactions, isolation, replication and storage engines.' },
-  { key: 'algorithms', label: 'Algorithms', group: 'Theory', icon: <GitBranch />, match: bySection('Algorithms'), blurb: 'Patterns you learn to recognise once and reuse for years.' },
+  { key: 'system-design', label: 'System design', group: 'Theory', icon: <Network />, match: bySection('System design'), blurb: 'How large services stay fast, correct and available — from sizing a system to surviving failures.' },
+  { key: 'databases', label: 'Databases', group: 'Theory', icon: <Database />, match: bySection('Databases'), blurb: 'How databases store, find and protect data: indexes, transactions, isolation and recovery.' },
+  { key: 'algorithms', label: 'Algorithms', group: 'Theory', icon: <GitBranch />, match: bySection('Algorithms'), blurb: 'The core patterns behind efficient programs, each with a worked example and code.' },
   { key: 'data-structures', label: 'Data structures', group: 'Theory', icon: <Boxes />, match: (i) => STRUCTURES.has(i.id), blurb: 'Picking the right shape for your data, and why it matters.' },
-  { key: 'engineering', label: 'Engineering practice', group: 'Theory', icon: <Wrench />, match: bySection('Coding & engineering'), blurb: 'Testing, performance, concurrency, debugging and operations.' },
+  { key: 'engineering', label: 'Engineering practice', group: 'Theory', icon: <Wrench />, match: bySection('Coding & engineering'), blurb: 'What happens inside the machine and the team: memory, concurrency, testing, debugging.' },
   { key: 'coding', label: 'Coding problems', group: 'Practice', icon: <CodeXml />, match: bySection('Coding problems'), blurb: 'Try each one first, then reveal a hint, the approach and the code.' },
   { key: 'design-cases', label: 'Design cases', group: 'Practice', icon: <Layers />, match: bySection('Design cases'), blurb: 'Sketch the system yourself, then compare architecture and failure modes.' },
   { key: 'sql', label: 'SQL practice', group: 'Practice', icon: <Table2 />, match: bySection('SQL practice'), blurb: 'Write the query, then check edge cases and the expected result.' },
   { key: 'behavioral', label: 'Behavioral & leadership', group: 'Practice', icon: <Users />, match: bySection('Behavioral & leadership'), blurb: 'Honest, structured stories about ownership, conflict and judgment.' },
   { key: 'projects', label: 'Portfolio projects', group: 'Practice', icon: <Rocket />, match: bySection('Portfolio projects'), blurb: 'Build things that prove the theory, with measurable results.' },
 ];
+// The course outline on the home page: each lesson appears once, under its own section.
+const COURSE = TOPICS.filter((t) => t.group === 'Theory' && t.key !== 'data-structures');
 const topicByKey = new Map(TOPICS.map((t) => [t.key, t]));
 // Section topics come first so an item's "home" topic is its own section, not the data-structures view.
 const homeTopic = (item: Item) => TOPICS.find((t) => t.key !== 'data-structures' && t.match(item)) ?? TOPICS[0];
 const kindOf = (item: Item) => (item.language === 'python' ? 'code' : item.language === 'sql' ? 'sql' : item.section === 'Design cases' ? 'case' : 'concept');
+const plain = (s: string) => s.replace(/\*\*|`/g, '');
+const firstSentence = (s: string) => plain(s).split(/(?<=[.!?])\s/)[0];
+const summaryOf = (item: Item) => (item.lesson ? firstSentence(item.lesson.definition) : item.why);
 
 function parseRoute(hash: string, has: (id: string) => boolean): Route {
   const h = decodeURIComponent(hash.replace(/^#/, ''));
@@ -56,6 +66,13 @@ function parseRoute(hash: string, has: (id: string) => boolean): Route {
   return { view: 'home' };
 }
 const routeHash = (r: Route) => (r.view === 'home' ? '' : r.view === 'topic' ? `#topic/${r.key}` : r.view === 'lesson' ? `#${encodeURIComponent(r.id)}` : `#${r.view}`);
+
+/** Renders **bold** and `code` inside lesson text; everything else stays plain text. */
+function Rich({ text }: { text: string }) {
+  return <>{text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((p, i) =>
+    p.length > 4 && p.startsWith('**') && p.endsWith('**') ? <strong key={i}>{p.slice(2, -2)}</strong>
+      : p.length > 2 && p.startsWith('`') && p.endsWith('`') ? <code key={i}>{p.slice(1, -1)}</code> : p)}</>;
+}
 
 export default function EngineeringApp({ data, handbook }: { data: Library; handbook: Handbook }) {
   const itemMap = useMemo(() => new Map(data.items.map((i) => [i.id, i])), [data.items]);
@@ -94,8 +111,8 @@ export default function EngineeringApp({ data, handbook }: { data: Library; hand
   }, []);
   const open = useCallback((id: string) => go({ view: 'lesson', id }), [go]);
 
-  const statusOf = (id: string) => state.progress[id] || 'Not started';
-  const setStatus = (id: string, value: string) => setState((s) => ({ ...s, progress: { ...s.progress, [id]: value } }));
+  const isLearned = (id: string) => state.progress[id] === LEARNED;
+  const toggleLearned = (id: string) => setState((s) => ({ ...s, progress: { ...s.progress, [id]: s.progress[id] === LEARNED ? '' : LEARNED } }));
   const toggleSave = (id: string) => setState((s) => ({ ...s, bookmarks: s.bookmarks.includes(id) ? s.bookmarks.filter((x) => x !== id) : [...s.bookmarks, id] }));
   const setNote = (id: string, v: string) => setState((s) => ({ ...s, notes: { ...s.notes, [id]: v } }));
   const addToReview = (id: string) => setState((s) => s.srs[id] ? s : ({ ...s, srs: { ...s.srs, [id]: enroll() }, progress: { ...s.progress, [id]: s.progress[id] || 'Learning' } }));
@@ -106,8 +123,8 @@ export default function EngineeringApp({ data, handbook }: { data: Library; hand
   });
 
   const dueIds = data.items.filter((i) => isDue(state.srs[i.id], today)).map((i) => i.id);
-  const mastered = data.items.filter((i) => statusOf(i.id) === 'Mastered').length;
-  const stats = { due: dueIds.length, today: state.log[today] || 0, streak: streak(state.log, today), deck: Object.keys(state.srs).length, mastered };
+  const lessons = data.items.filter((i) => i.lesson);
+  const learnedCount = lessons.filter((i) => isLearned(i.id)).length;
 
   function toggleTheme() {
     const root = document.documentElement;
@@ -135,7 +152,7 @@ export default function EngineeringApp({ data, handbook }: { data: Library; hand
   }
 
   const q = query.trim().toLowerCase();
-  const results = q ? data.items.filter((i) => [i.title, i.section, i.why, i.idea, i.example, i.trap, i.question, i.answer].join(' ').toLowerCase().includes(q)) : [];
+  const results = q ? data.items.filter((i) => [i.title, i.section, i.why, i.idea, i.example, i.trap, i.question, i.answer, i.lesson?.definition, i.lesson?.explain.join(' ')].join(' ').toLowerCase().includes(q)) : [];
   const current = route.view === 'lesson' ? itemMap.get(route.id) : undefined;
   const activeKey = route.view === 'topic' ? route.key : current ? homeTopic(current).key : route.view;
 
@@ -151,23 +168,23 @@ export default function EngineeringApp({ data, handbook }: { data: Library; hand
       <aside className={`rc-sidebar ${navOpen ? 'is-open' : ''}`}>
         <button className="rc-brand" onClick={() => go({ view: 'home' })}>
           <span className="rc-brand-mark" aria-hidden="true"><Brain /></span>
-          <span><b>Core Recap</b><small>Theory, remembered</small></span>
+          <span><b>Core Recap</b><small>Engineering, explained</small></span>
         </button>
         <nav aria-label="Core Recap">
-          {navButton('home', 'Home', <House />, { view: 'home' })}
-          {navButton('review', 'Daily review', <CalendarCheck />, { view: 'review' }, stats.due)}
-          {navButton('handbook', 'Handbook', <BookOpenText />, { view: 'handbook' })}
-          <p className="rc-nav-label">Theory</p>
+          {navButton('home', 'Course outline', <House />, { view: 'home' })}
+          <p className="rc-nav-label">Learn</p>
           {TOPICS.filter((t) => t.group === 'Theory').map((t) => navButton(t.key, t.label, t.icon, { view: 'topic', key: t.key }))}
           <p className="rc-nav-label">Practice</p>
           {TOPICS.filter((t) => t.group === 'Practice').map((t) => navButton(t.key, t.label, t.icon, { view: 'topic', key: t.key }))}
-          <p className="rc-nav-label">Yours</p>
+          <p className="rc-nav-label">Remember</p>
+          {navButton('review', 'Daily review', <CalendarCheck />, { view: 'review' }, dueIds.length)}
           {navButton('saved', 'Saved & notes', <Bookmark />, { view: 'saved' }, state.bookmarks.length)}
+          {navButton('handbook', 'Handbook', <BookOpenText />, { view: 'handbook' })}
         </nav>
         <div className="rc-side-foot">
           <div className="rc-meter">
-            <div><span>Mastered</span><b>{mastered} / {data.items.length}</b></div>
-            <div className="rc-meter-track"><span style={{ width: `${(mastered / data.items.length) * 100}%` }} /></div>
+            <div><span>Lessons learned</span><b>{learnedCount} / {lessons.length}</b></div>
+            <div className="rc-meter-track"><span style={{ width: `${(learnedCount / lessons.length) * 100}%` }} /></div>
           </div>
           <a href="/lab/" className="rc-back-home"><ArrowLeft aria-hidden="true" /> Back to the Lab</a>
         </div>
@@ -179,7 +196,7 @@ export default function EngineeringApp({ data, handbook }: { data: Library; hand
           <button className="rc-icon-btn rc-menu" onClick={() => setNavOpen(!navOpen)} aria-label="Toggle navigation" aria-expanded={navOpen}><Menu /></button>
           <label className="rc-search">
             <Search aria-hidden="true" />
-            <input ref={searchRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search all 152 notes…" aria-label="Search Core Recap" />
+            <input ref={searchRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search lessons and practice…" aria-label="Search Core Recap" />
             {query ? <button onClick={() => setQuery('')} aria-label="Clear search"><X /></button> : <kbd>/</kbd>}
           </label>
           <button className="rc-icon-btn" aria-label="Toggle dark mode" onClick={toggleTheme}><Sun className="rc-sun" /><Moon className="rc-moon" /></button>
@@ -189,25 +206,25 @@ export default function EngineeringApp({ data, handbook }: { data: Library; hand
           {q ? (
             <section>
               <PageHead eyebrow="Search" title={`${results.length} ${results.length === 1 ? 'match' : 'matches'} for “${query.trim()}”`} />
-              <ItemList items={results} statusOf={statusOf} saved={state.bookmarks} srs={state.srs} open={open} />
+              <ItemList items={results} learned={isLearned} saved={state.bookmarks} open={open} />
             </section>
           ) : route.view === 'home' ? (
-            <Home data={data} state={state} stats={stats} go={go} open={open} statusOf={statusOf} exportData={exportData} importData={importData} notice={notice} />
+            <Home data={data} state={state} dueCount={dueIds.length} go={go} open={open} learned={isLearned} exportData={exportData} importData={importData} notice={notice} />
           ) : route.view === 'review' ? (
             <Review data={data} state={state} dueIds={dueIds} rate={rate} open={open} itemMap={itemMap} />
           ) : route.view === 'handbook' ? (
             <HandbookView handbook={handbook} />
           ) : route.view === 'saved' ? (
             <section>
-              <PageHead eyebrow="Yours" title="Saved & notes" lead="Notes you bookmarked or wrote something about. Everything stays in this browser." />
-              <ItemList items={data.items.filter((i) => state.bookmarks.includes(i.id) || state.notes[i.id]?.trim())} statusOf={statusOf} saved={state.bookmarks} srs={state.srs} open={open}
-                empty="Nothing saved yet. Use “Save” on any note to keep it here." />
+              <PageHead eyebrow="Remember" title="Saved & notes" lead="Lessons you saved or wrote a note on. Everything stays in this browser." />
+              <ItemList items={data.items.filter((i) => state.bookmarks.includes(i.id) || state.notes[i.id]?.trim())} learned={isLearned} saved={state.bookmarks} open={open}
+                empty="Nothing saved yet. Use “Save” at the end of any lesson to keep it here." />
             </section>
           ) : route.view === 'topic' ? (
-            <TopicView topic={topicByKey.get(route.key)!} items={data.items.filter(topicByKey.get(route.key)!.match)} statusOf={statusOf} saved={state.bookmarks} srs={state.srs} open={open} />
+            <TopicView topic={topicByKey.get(route.key)!} items={data.items.filter(topicByKey.get(route.key)!.match)} learned={isLearned} open={open} />
           ) : current ? (
             <Lesson key={current.id} item={current} map={itemMap} items={data.items} state={state} go={go} open={open}
-              setStatus={setStatus} toggleSave={toggleSave} setNote={setNote} addToReview={addToReview} removeFromReview={removeFromReview} />
+              toggleLearned={toggleLearned} toggleSave={toggleSave} setNote={setNote} addToReview={addToReview} removeFromReview={removeFromReview} />
           ) : null}
           <footer className="rc-footer"><span>Core Recap · progress and notes stay on this device</span><a href="/">Anwar Zahid</a></footer>
         </main>
@@ -220,23 +237,19 @@ function PageHead({ eyebrow, title, lead, children }: { eyebrow: string; title: 
   return <div className="rc-page-head"><p className="rc-eyebrow">{eyebrow}</p><h1>{title}</h1>{lead && <p className="rc-lead">{lead}</p>}{children}</div>;
 }
 
-function StatusDot({ status }: { status: string }) {
-  return <span className={`rc-status s-${status.toLowerCase().replace(' ', '-')}`}>{status}</span>;
-}
-
-function ItemList({ items, statusOf, saved, srs, open, empty }: { items: Item[]; statusOf: (id: string) => string; saved: string[]; srs: Record<string, Card>; open: (id: string) => void; empty?: string }) {
-  if (!items.length) return <div className="rc-empty"><Search aria-hidden="true" /><p>{empty ?? 'No notes match. Try a different word or clear the filters.'}</p></div>;
+function ItemList({ items, learned, saved, open, empty }: { items: Item[]; learned: (id: string) => boolean; saved: string[]; open: (id: string) => void; empty?: string }) {
+  if (!items.length) return <div className="rc-empty"><Search aria-hidden="true" /><p>{empty ?? 'Nothing matches. Try a different word.'}</p></div>;
   return (
     <ul className="rc-list" role="list">
       {items.map((item) => (
         <li key={item.id}>
           <button className="rc-row" onClick={() => open(item.id)}>
             <span className="rc-row-main">
-              <span className="rc-row-meta">{item.section}{item.level === 'Advanced' && <em>Advanced</em>}{srs[item.id] && <em className="in-deck">In review</em>}</span>
+              <span className="rc-row-meta">{item.section}</span>
               <b>{item.title}</b>
-              <span className="rc-row-why">{item.why}</span>
+              <span className="rc-row-why">{summaryOf(item)}</span>
             </span>
-            <span className="rc-row-side">{saved.includes(item.id) && <BookmarkCheck aria-label="Saved" />}<StatusDot status={statusOf(item.id)} /></span>
+            <span className="rc-row-side">{saved.includes(item.id) && <BookmarkCheck aria-label="Saved" />}{learned(item.id) && <Check aria-label="Learned" />}</span>
           </button>
         </li>
       ))}
@@ -244,109 +257,77 @@ function ItemList({ items, statusOf, saved, srs, open, empty }: { items: Item[];
   );
 }
 
-function TopicView({ topic, items, statusOf, saved, srs, open }: { topic: Topic; items: Item[]; statusOf: (id: string) => string; saved: string[]; srs: Record<string, Card>; open: (id: string) => void }) {
-  const [level, setLevel] = useState('All');
-  const [status, setStatus] = useState('All');
-  const shown = items.filter((i) => (level === 'All' || i.level === level) && (status === 'All' || statusOf(i.id) === status));
-  const done = items.filter((i) => statusOf(i.id) === 'Mastered').length;
+function Syllabus({ items, learned, open }: { items: Item[]; learned: (id: string) => boolean; open: (id: string) => void }) {
+  return (
+    <ol className="rc-syllabus">
+      {items.map((item, i) => (
+        <li key={item.id}>
+          <button className="rc-row" onClick={() => open(item.id)}>
+            <span className={`rc-lesson-num ${learned(item.id) ? 'done' : ''}`} aria-hidden="true">{learned(item.id) ? <Check /> : i + 1}</span>
+            <span className="rc-row-main"><b>{item.title}</b><span className="rc-row-why">{summaryOf(item)}</span></span>
+            {learned(item.id) && <span className="rc-visually-hidden">Learned</span>}
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function TopicView({ topic, items, learned, open }: { topic: Topic; items: Item[]; learned: (id: string) => boolean; open: (id: string) => void }) {
+  const done = items.filter((i) => learned(i.id)).length;
   return (
     <section>
-      <PageHead eyebrow={topic.group} title={topic.label} lead={topic.blurb}>
-        <p className="rc-topic-progress">{items.length} notes · {done} mastered</p>
+      <PageHead eyebrow={topic.group === 'Theory' ? 'Learn' : 'Practice'} title={topic.label} lead={topic.blurb}>
+        <p className="rc-topic-progress">{items.length} {topic.group === 'Theory' ? 'lessons' : 'exercises'}{done ? ` · ${done} learned` : ''}</p>
       </PageHead>
-      <div className="rc-filters">
-        <Chips label="Level" options={['All', 'Core', 'Advanced']} value={level} onChange={setLevel} />
-        <Chips label="Progress" options={['All', ...STATUSES]} value={status} onChange={setStatus} />
-      </div>
-      <ItemList items={shown} statusOf={statusOf} saved={saved} srs={srs} open={open} />
+      {topic.group === 'Theory' ? <Syllabus items={items} learned={learned} open={open} /> : <ItemList items={items} learned={learned} saved={[]} open={open} />}
     </section>
   );
 }
 
-function Chips({ label, options, value, onChange }: { label: string; options: readonly string[]; value: string; onChange: (v: string) => void }) {
-  return (
-    <div className="rc-chips" role="group" aria-label={label}>
-      <span>{label}</span>
-      {options.map((o) => <button key={o} aria-pressed={value === o} onClick={() => onChange(o)}>{o}</button>)}
-    </div>
-  );
-}
-
-function Home({ data, state, stats, go, open, statusOf, exportData, importData, notice }: {
-  data: Library; state: State; stats: { due: number; today: number; streak: number; deck: number; mastered: number };
-  go: (r: Route) => void; open: (id: string) => void; statusOf: (id: string) => string;
+function Home({ data, state, dueCount, go, open, learned, exportData, importData, notice }: {
+  data: Library; state: State; dueCount: number; go: (r: Route) => void; open: (id: string) => void; learned: (id: string) => boolean;
   exportData: () => void; importData: (f?: File) => void; notice: string;
 }) {
   const last = state.last ? data.items.find((i) => i.id === state.last) : undefined;
+  const firstLesson = data.items.filter(COURSE[0].match)[0];
+  const lessonCount = data.items.filter((i) => i.lesson).length;
   return (
     <>
       <section className="rc-hero">
         <p className="rc-eyebrow">Core Recap</p>
-        <h1>The theory that matters,<br /><span>recapped and remembered.</span></h1>
-        <p className="rc-lead">Short, linked notes on system design, databases, algorithms and engineering practice. Read a note, add it to your daily review, and recall it right before you would forget it.</p>
+        <h1>Engineering fundamentals, explained from the start.</h1>
+        <p className="rc-lead">{lessonCount} lessons on system design, databases, algorithms and engineering practice. Each one starts with a plain definition and where the idea came from, explains how it works, walks through a worked example with a picture, and ends with common mistakes and a quick self-check.</p>
         <div className="rc-hero-actions">
-          <button className="rc-btn primary" onClick={() => go({ view: 'review' })}>
-            <CalendarCheck aria-hidden="true" />{stats.due ? `Review ${stats.due} due ${stats.due === 1 ? 'card' : 'cards'}` : 'Start a daily review'}
-          </button>
-          {last ? <button className="rc-btn" onClick={() => open(last.id)}>Continue: {last.title} <ArrowRight aria-hidden="true" /></button>
-            : <button className="rc-btn" onClick={() => open(data.paths[0]?.ids[0] ?? data.items[0].id)}>Read the first note <ArrowRight aria-hidden="true" /></button>}
+          {last
+            ? <button className="rc-btn primary" onClick={() => open(last.id)}>Continue: {last.title} <ArrowRight aria-hidden="true" /></button>
+            : <button className="rc-btn primary" onClick={() => open(firstLesson.id)}>Start with lesson 1: {firstLesson.title} <ArrowRight aria-hidden="true" /></button>}
+          {dueCount > 0 && <button className="rc-btn" onClick={() => go({ view: 'review' })}><CalendarCheck aria-hidden="true" />{dueCount} review {dueCount === 1 ? 'card' : 'cards'} due</button>}
         </div>
       </section>
 
-      <section className="rc-stats" aria-label="Your study at a glance">
-        <Stat icon={<Target />} value={stats.due} label="Due today" />
-        <Stat icon={<Check />} value={stats.today} label="Reviewed today" />
-        <Stat icon={<Flame />} value={stats.streak} label={stats.streak === 1 ? 'Day streak' : 'Days streak'} />
-        <Stat icon={<Brain />} value={`${stats.mastered}`} label={`Mastered of ${data.items.length}`} />
-      </section>
+      {COURSE.map((t, n) => {
+        const items = data.items.filter(t.match);
+        const done = items.filter((i) => learned(i.id)).length;
+        return (
+          <section className="rc-block" key={t.key} aria-labelledby={`course-${t.key}`}>
+            <div className="rc-block-head">
+              <h2 id={`course-${t.key}`}><span className="rc-part-num">Part {n + 1}</span>{t.label}</h2>
+              <p>{items.length} lessons{done ? ` · ${done} learned` : ''}</p>
+            </div>
+            <p className="rc-part-blurb">{t.blurb}</p>
+            <Syllabus items={items} learned={learned} open={open} />
+          </section>
+        );
+      })}
 
-      <section className="rc-block">
-        <div className="rc-block-head"><h2><Route aria-hidden="true" /> Learning paths</h2><p>Curated orders that build on each other.</p></div>
-        <div className="rc-paths">
-          {data.paths.map((p) => {
-            const known = p.ids.filter((id) => state.srs[id] || statusOf(id) !== 'Not started').length;
-            const next = p.ids.find((id) => !state.srs[id] && statusOf(id) === 'Not started') ?? p.ids[0];
-            const nextItem = data.items.find((i) => i.id === next);
-            return (
-              <article key={p.title} className="rc-path">
-                <h3>{p.title}</h3>
-                <p>{p.ids.length} steps · {known} started</p>
-                <div className="rc-meter-track"><span style={{ width: `${(known / p.ids.length) * 100}%` }} /></div>
-                <button className="rc-link-btn" onClick={() => open(next)}>{known ? 'Next' : 'Begin'}: {nextItem?.title} <ArrowRight aria-hidden="true" /></button>
-              </article>
-            );
-          })}
-        </div>
-      </section>
-
-      {(['Theory', 'Practice'] as const).map((group) => (
-        <section className="rc-block" key={group}>
-          <div className="rc-block-head"><h2>{group === 'Theory' ? <Library aria-hidden="true" /> : <NotebookPen aria-hidden="true" />} {group}</h2>
-            <p>{group === 'Theory' ? 'The concepts to recap and keep.' : 'Apply the theory: attempt first, then reveal.'}</p></div>
-          <div className="rc-topics">
-            {TOPICS.filter((t) => t.group === group).map((t) => {
-              const items = data.items.filter(t.match);
-              const done = items.filter((i) => statusOf(i.id) === 'Mastered').length;
-              return (
-                <button key={t.key} className="rc-topic" onClick={() => go({ view: 'topic', key: t.key })}>
-                  <span className="rc-topic-icon" aria-hidden="true">{t.icon}</span>
-                  <b>{t.label}</b><span>{t.blurb}</span>
-                  <small>{items.length} notes{done ? ` · ${done} mastered` : ''}</small>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      ))}
-
-      <section className="rc-block rc-method">
-        <h2>How to use it</h2>
-        <ol>
-          <li><b>Read one note.</b> The recap is the idea in a sentence or two; the example makes it concrete.</li>
-          <li><b>Answer the check question</b> out loud or on paper before you reveal it.</li>
-          <li><b>Add it to your daily review.</b> Cards come back after 1, 3, 7, 14, 30 and 60 days, sooner if you forget.</li>
-          <li><b>Practise.</b> Attempt coding, SQL and design problems before opening the solution.</li>
-        </ol>
+      <section className="rc-block" aria-labelledby="course-practice">
+        <div className="rc-block-head"><h2 id="course-practice"><span className="rc-part-num">After the lessons</span>Practice</h2></div>
+        <ul className="rc-practice-links">
+          {TOPICS.filter((t) => t.group === 'Practice').map((t) => (
+            <li key={t.key}><button className="rc-link-btn" onClick={() => go({ view: 'topic', key: t.key })}>{t.label} <ArrowRight aria-hidden="true" /></button><span>{t.blurb}</span></li>
+          ))}
+        </ul>
       </section>
 
       <details className="rc-details">
@@ -364,10 +345,6 @@ function Home({ data, state, stats, go, open, statusOf, exportData, importData, 
       </details>
     </>
   );
-}
-
-function Stat({ icon, value, label }: { icon: ReactNode; value: number | string; label: string }) {
-  return <div className="rc-stat"><span aria-hidden="true">{icon}</span><b>{value}</b><small>{label}</small></div>;
 }
 
 function Review({ data, state, dueIds, rate, open, itemMap }: { data: Library; state: State; dueIds: string[]; rate: (id: string, r: Rating) => void; open: (id: string) => void; itemMap: Map<string, Item> }) {
@@ -408,7 +385,7 @@ function Review({ data, state, dueIds, rate, open, itemMap }: { data: Library; s
     return (
       <section className="rc-review">
         <PageHead eyebrow="Daily review" title={due.length ? `${due.length} ${due.length === 1 ? 'card is' : 'cards are'} due` : 'You are all caught up'}
-          lead="Recall the answer before you reveal it, then rate how it went. Cards you know come back later; cards you miss come back sooner." />
+          lead="Once you have learned a lesson, review keeps it. Recall the answer before you reveal it, then rate how it went: cards you know come back later, cards you miss come back sooner." />
         <div className="rc-review-setup">
           <label>Topic
             <select value={scope} onChange={(e) => setScope(e.target.value)}>
@@ -423,7 +400,7 @@ function Review({ data, state, dueIds, rate, open, itemMap }: { data: Library; s
           </label>
           <button className="rc-btn primary" disabled={!total} onClick={start}>{total ? `Start · ${total} ${total === 1 ? 'card' : 'cards'}` : 'Nothing to review'}</button>
         </div>
-        <p className="rc-muted">{fresh.length} new notes available in this topic · {Object.keys(state.srs).length} in your deck</p>
+        <p className="rc-muted">{fresh.length} new cards available in this topic · {Object.keys(state.srs).length} in your deck</p>
       </section>
     );
   }
@@ -451,9 +428,9 @@ function Review({ data, state, dueIds, rate, open, itemMap }: { data: Library; s
           <div className="rc-flash-back">
             <p className="rc-answer">{kind === 'code' ? item.idea : item.answer}</p>
             {kind === 'code' && item.complexity && <p className="rc-muted">{item.complexity}</p>}
-            {kind !== 'code' && item.idea !== item.answer && <p className="rc-flash-recap"><b>Recap</b> {kind === 'case' ? item.architecture : item.idea}</p>}
-            {item.trap && kind === 'concept' && <p className="rc-flash-recap"><b>Watch for</b> {item.trap}</p>}
-            <button className="rc-link-btn" onClick={() => open(item.id)}>Open the full note <ArrowRight aria-hidden="true" /></button>
+            {item.lesson && <p className="rc-flash-recap"><b>Definition</b> {plain(item.lesson.definition)}</p>}
+            {!item.lesson && kind !== 'code' && item.idea !== item.answer && <p className="rc-flash-recap"><b>Recap</b> {kind === 'case' ? item.architecture : item.idea}</p>}
+            <button className="rc-link-btn" onClick={() => open(item.id)}>Open the full lesson <ArrowRight aria-hidden="true" /></button>
             <div className="rc-rate" role="group" aria-label="How well did you recall it?">
               {(['again', 'hard', 'good', 'easy'] as Rating[]).map((r, i) => (
                 <button key={r} className={`r-${r}`} onClick={() => answer(r)}>
@@ -471,7 +448,7 @@ function Review({ data, state, dueIds, rate, open, itemMap }: { data: Library; s
 function HandbookView({ handbook }: { handbook: Handbook }) {
   return (
     <section className="rc-handbook">
-      <PageHead eyebrow="Handbook" title="The long-form recap" lead="The interview method and the deeper reasoning behind the notes, in one readable page." />
+      <PageHead eyebrow="Handbook" title="The long-form recap" lead="The interview method and the deeper reasoning behind the lessons, in one readable page." />
       <nav className="rc-toc" aria-label="Handbook contents">
         <ol>{handbook.toc.map((t) => <li key={t.id}><a href={`#${t.id}`} onClick={(e) => { e.preventDefault(); document.getElementById(t.id)?.scrollIntoView({ behavior: 'smooth' }); }}>{t.title}</a></li>)}</ol>
       </nav>
@@ -490,9 +467,51 @@ function Reveal({ label, children, defaultOpen = false }: { label: string; child
   );
 }
 
-function Lesson({ item, map, items, state, go, open, setStatus, toggleSave, setNote, addToReview, removeFromReview }: {
+function Part({ n, title, children, id }: { n: number; title: string; children: ReactNode; id: string }) {
+  return (
+    <section className="rc-part" aria-labelledby={id}>
+      <h2 id={id}><span className="rc-num" aria-hidden="true">{n}</span>{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function ConceptLesson({ item, lesson }: { item: Item; lesson: LessonText }) {
+  const parts: { title: string; body: ReactNode }[] = [
+    { title: 'What it is', body: <p className="rc-definition"><Rich text={lesson.definition} /></p> },
+    { title: 'Where it came from', body: <p>{lesson.origin}</p> },
+    {
+      title: 'How it works', body: <>
+        {lesson.explain.map((p, i) => <p key={i}><Rich text={p} /></p>)}
+        <aside className="rc-analogy"><h3><Lightbulb aria-hidden="true" /> Think of it like this</h3><p>{lesson.analogy}</p></aside>
+      </>,
+    },
+  ];
+  if (FIGURES[item.id]) parts.push({ title: 'See it', body: <LessonFigure id={item.id} /> });
+  else if (item.diagram) parts.push({ title: 'See it', body: <pre className="rc-diagram">{item.diagram.replace(/\s+$/, '')}</pre> });
+  parts.push(
+    {
+      title: `Worked example: ${lesson.example.title}`, body: <>
+        <ol className="rc-walk">{lesson.example.steps.map((s, i) => <li key={i}><Rich text={s} /></li>)}</ol>
+        {lesson.example.code && <pre className="rc-code"><code>{lesson.example.code}</code></pre>}
+      </>,
+    },
+    { title: 'Common mistakes', body: <ul className="rc-mistakes">{lesson.mistakes.map((m, i) => <li key={i}><Rich text={m} /></li>)}</ul> },
+    {
+      title: 'Check yourself', body: <div className="rc-check">
+        <p className="rc-question">{item.question}</p>
+        <p className="rc-muted">Answer it out loud or on paper first, in your own words. Then compare.</p>
+        <Reveal label="Answer"><p>{item.answer}</p></Reveal>
+      </div>,
+    },
+    { title: 'Remember', body: <ul className="rc-takeaways">{lesson.takeaways.map((t, i) => <li key={i}><Rich text={t} /></li>)}</ul> },
+  );
+  return <>{parts.map((p, i) => <Part key={p.title} n={i + 1} title={p.title} id={`part-${i + 1}`}>{p.body}</Part>)}</>;
+}
+
+function Lesson({ item, map, items, state, go, open, toggleLearned, toggleSave, setNote, addToReview, removeFromReview }: {
   item: Item; map: Map<string, Item>; items: Item[]; state: State; go: (r: Route) => void; open: (id: string) => void;
-  setStatus: (id: string, v: string) => void; toggleSave: (id: string) => void; setNote: (id: string, v: string) => void;
+  toggleLearned: (id: string) => void; toggleSave: (id: string) => void; setNote: (id: string, v: string) => void;
   addToReview: (id: string) => void; removeFromReview: (id: string) => void;
 }) {
   const topic = homeTopic(item);
@@ -502,102 +521,97 @@ function Lesson({ item, map, items, state, go, open, setStatus, toggleSave, setN
   const related = [...new Set([...item.links, ...items.filter((c) => c.links.includes(item.id)).map((c) => c.id)])].map((id) => map.get(id)).filter((i): i is Item => Boolean(i) && i!.id !== item.id);
   const kind = kindOf(item);
   const saved = state.bookmarks.includes(item.id);
+  const learned = state.progress[item.id] === LEARNED;
   const card = state.srs[item.id];
   const today = dayKey();
+  const noun = item.lesson ? 'Lesson' : 'Exercise';
 
   return (
     <article className="rc-lesson">
       <nav className="rc-crumbs" aria-label="Breadcrumb">
         <button onClick={() => go({ view: 'topic', key: topic.key })}><ArrowLeft aria-hidden="true" /> {topic.label}</button>
-        <span>{index + 1} of {siblings.length}</span>
+        <span>{noun} {index + 1} of {siblings.length}</span>
       </nav>
       <header className="rc-lesson-head">
         <p className="rc-eyebrow">{item.section}{item.level === 'Advanced' && <em>Advanced</em>}</p>
         <h1>{item.title}</h1>
-        {kind === 'concept' && <p className="rc-lead">{item.why}</p>}
+        {!item.lesson && kind === 'concept' && <p className="rc-lead">{item.why}</p>}
       </header>
 
-      <div className="rc-lesson-grid">
-        <div className="rc-lesson-body">
-          {kind === 'concept' && <>
-            <section className="rc-recap"><h2>The recap</h2><p>{item.idea}</p></section>
-            {item.example && <section className="rc-sec"><h2>In practice</h2><p>{item.example}</p></section>}
-            {item.diagram && <section className="rc-sec"><h2>Sketch</h2><pre className="rc-diagram">{item.diagram.replace(/\s+$/, '')}</pre></section>}
-            {item.trap && <aside className="rc-trap"><h2>Watch for</h2><p>{item.trap}</p></aside>}
-            <section className="rc-check"><h2>Check yourself</h2><p className="rc-question">{item.question}</p>
-              <Reveal label="Answer"><p>{item.answer}</p></Reveal></section>
-          </>}
+      <div className="rc-lesson-body">
+        {item.lesson && <ConceptLesson item={item} lesson={item.lesson} />}
 
-          {kind === 'code' && <>
-            <section className="rc-problem"><h2>Problem</h2><p>{item.question}</p>{item.example && <pre className="rc-example">{item.example}</pre>}</section>
-            <p className="rc-muted">Give it 15 minutes on your own before you reveal anything. Each step below gives away a little more.</p>
-            <Reveal label="Hint"><p>{item.why}</p></Reveal>
-            <Reveal label="Approach"><p>{item.idea}</p>{item.complexity && <p className="rc-complexity"><b>Complexity</b> {item.complexity}</p>}</Reveal>
-            <Reveal label="Solution">
-              <pre className="rc-code"><code>{item.code}</code></pre>
-              {item.variant && <p className="rc-complexity"><b>Variant</b> {item.variant}</p>}
-              {item.cases && <p className="rc-muted">{item.cases.length} test cases for this function live in the repository.</p>}
-            </Reveal>
-          </>}
+        {!item.lesson && kind === 'concept' && <>
+          <section className="rc-part"><h2>The idea</h2><p>{item.idea}</p></section>
+          {item.example && <section className="rc-part"><h2>Example</h2><p>{item.example}</p></section>}
+          {item.diagram && <section className="rc-part"><h2>Sketch</h2><pre className="rc-diagram">{item.diagram.replace(/\s+$/, '')}</pre></section>}
+          {item.trap && <aside className="rc-trap"><h2>Watch for</h2><p>{item.trap}</p></aside>}
+          <section className="rc-part"><h2>Check yourself</h2><div className="rc-check"><p className="rc-question">{item.question}</p>
+            <Reveal label="Answer"><p>{item.answer}</p></Reveal></div></section>
+        </>}
 
-          {kind === 'sql' && <>
-            <section className="rc-problem"><h2>Problem</h2><p>{item.question}</p></section>
-            {item.trap && <aside className="rc-trap"><h2>Edge cases</h2><p>{item.trap}</p></aside>}
-            <Reveal label="Approach"><p>{item.idea}</p></Reveal>
-            <Reveal label="Query">
-              <pre className="rc-code"><code>{item.code}</code></pre>
-              {item.expected !== undefined && <><p className="rc-complexity"><b>Expected result on the fixture</b></p><pre className="rc-example">{JSON.stringify(item.expected)}</pre></>}
-            </Reveal>
-          </>}
+        {kind === 'code' && <>
+          <section className="rc-problem"><h2>Problem</h2><p>{item.question}</p>{item.example && <pre className="rc-example">{item.example}</pre>}</section>
+          <p className="rc-muted">Give it 15 minutes on your own before you reveal anything. Each step below gives away a little more.</p>
+          <Reveal label="Hint"><p>{item.why}</p></Reveal>
+          <Reveal label="Approach"><p>{item.idea}</p>{item.complexity && <p className="rc-complexity"><b>Complexity</b> {item.complexity}</p>}</Reveal>
+          <Reveal label="Solution">
+            <pre className="rc-code"><code>{item.code}</code></pre>
+            {item.variant && <p className="rc-complexity"><b>Variant</b> {item.variant}</p>}
+            {item.cases && <p className="rc-muted">{item.cases.length} test cases for this function live in the repository.</p>}
+          </Reveal>
+        </>}
 
-          {kind === 'case' && <>
-            <section className="rc-problem"><h2>Design brief</h2><p>{item.requirements ?? item.question}</p>
-              {item.scale && <p className="rc-complexity"><b>Scale</b> {item.scale}</p>}</section>
-            <p className="rc-muted">Sketch your own components, data model and request flow first. Then compare.</p>
-            <Reveal label="Architecture">
-              <pre className="rc-diagram">{(item.diagram ?? item.architecture ?? '').replace(/\s+$/, '')}</pre>
-              {item.flow && <><h3>Request flow</h3><p>{item.flow}</p></>}
-            </Reveal>
-            <Reveal label="Failure modes">{item.failures && <p>{item.failures}</p>}<h3>Deep dive</h3><p>{item.answer}</p></Reveal>
-          </>}
+        {kind === 'sql' && <>
+          <section className="rc-problem"><h2>Problem</h2><p>{item.question}</p></section>
+          {item.trap && <aside className="rc-trap"><h2>Edge cases</h2><p>{item.trap}</p></aside>}
+          <Reveal label="Approach"><p>{item.idea}</p></Reveal>
+          <Reveal label="Query">
+            <pre className="rc-code"><code>{item.code}</code></pre>
+            {item.expected !== undefined && <><p className="rc-complexity"><b>Expected result on the fixture</b></p><pre className="rc-example">{JSON.stringify(item.expected)}</pre></>}
+          </Reveal>
+        </>}
 
-          {related.length > 0 && (
-            <section className="rc-sec"><h2>Connected notes</h2>
-              <div className="rc-related">{related.map((r) => <button key={r.id} onClick={() => open(r.id)}><small>{r.section}</small><b>{r.title}</b></button>)}</div>
-            </section>
-          )}
-          <section className="rc-sec rc-note">
-            <label htmlFor={`note-${item.id}`}><h2>Your note</h2><small>Only stored in this browser</small></label>
-            <textarea id={`note-${item.id}`} value={state.notes[item.id] || ''} onChange={(e) => setNote(item.id, e.target.value)} placeholder="An analogy, a question, or the part you keep forgetting…" />
+        {kind === 'case' && <>
+          <section className="rc-problem"><h2>Design brief</h2><p>{item.requirements ?? item.question}</p>
+            {item.scale && <p className="rc-complexity"><b>Scale</b> {item.scale}</p>}</section>
+          <p className="rc-muted">Sketch your own components, data model and request flow first. Then compare.</p>
+          <Reveal label="Architecture">
+            <pre className="rc-diagram">{(item.diagram ?? item.architecture ?? '').replace(/\s+$/, '')}</pre>
+            {item.flow && <><h3>Request flow</h3><p>{item.flow}</p></>}
+          </Reveal>
+          <Reveal label="Failure modes">{item.failures && <p>{item.failures}</p>}<h3>Deep dive</h3><p>{item.answer}</p></Reveal>
+        </>}
+
+        {related.length > 0 && (
+          <section className="rc-related-block"><h2>Related lessons</h2>
+            <ul className="rc-related">{related.map((r) => <li key={r.id}><button className="rc-link-btn" onClick={() => open(r.id)}>{r.title}</button><small>{r.section}</small></li>)}</ul>
           </section>
-          <nav className="rc-pager" aria-label="Next and previous notes">
-            {prev ? <button onClick={() => open(prev.id)}><small><ArrowLeft aria-hidden="true" /> Previous</small><b>{prev.title}</b></button> : <span />}
-            {next ? <button className="next" onClick={() => open(next.id)}><small>Next <ArrowRight aria-hidden="true" /></small><b>{next.title}</b></button> : <span />}
-          </nav>
-        </div>
+        )}
 
-        <aside className="rc-lesson-aside">
-          <div className="rc-panel">
-            <h2>Spaced review</h2>
-            {card ? <>
-              <p>{isDue(card, today) ? 'Due now.' : `Next recall in ${formatGap(Math.round((new Date(card.due).getTime() - new Date(today).getTime()) / 864e5))}.`} Reviewed {card.reps} {card.reps === 1 ? 'time' : 'times'}.</p>
-              {isDue(card, today) && <button className="rc-btn small primary" onClick={() => go({ view: 'review' })}>Review now</button>}
-              <button className="rc-link-btn" onClick={() => removeFromReview(item.id)}>Remove from review</button>
-            </> : <>
-              <p>Add this note and it comes back tomorrow as a recall card.</p>
-              <button className="rc-btn small primary" onClick={() => addToReview(item.id)}><CalendarCheck aria-hidden="true" /> Add to daily review</button>
-            </>}
-          </div>
-          <div className="rc-panel">
-            <label htmlFor="rc-status"><h2>Progress</h2></label>
-            <select id="rc-status" aria-label="Progress status" value={state.progress[item.id] || 'Not started'} onChange={(e) => setStatus(item.id, e.target.value === 'Not started' ? '' : e.target.value)}>
-              {STATUSES.map((s) => <option key={s}>{s}</option>)}
-            </select>
-            <button className={`rc-btn small ${saved ? 'is-saved' : ''}`} aria-pressed={saved} onClick={() => toggleSave(item.id)}>
+        <section className="rc-finish" aria-label="When you are done">
+          <div className="rc-finish-actions">
+            <button className={`rc-btn ${learned ? 'is-saved' : 'primary'}`} aria-pressed={learned} onClick={() => toggleLearned(item.id)}>
+              <Check aria-hidden="true" />{learned ? 'Learned' : 'Mark as learned'}
+            </button>
+            {card
+              ? <span className="rc-muted">In daily review · {isDue(card, today) ? <button className="rc-link-btn" onClick={() => go({ view: 'review' })}>due now</button> : `next review in ${formatGap(Math.round((new Date(card.due).getTime() - new Date(today).getTime()) / 864e5))}`} · <button className="rc-link-btn" onClick={() => removeFromReview(item.id)}>remove</button></span>
+              : <button className="rc-btn" onClick={() => addToReview(item.id)}><CalendarCheck aria-hidden="true" /> Add to daily review</button>}
+            <button className={`rc-btn ${saved ? 'is-saved' : ''}`} aria-pressed={saved} onClick={() => toggleSave(item.id)}>
               {saved ? <BookmarkCheck aria-hidden="true" /> : <Bookmark aria-hidden="true" />}{saved ? 'Saved' : 'Save'}
             </button>
           </div>
-        </aside>
+          <details className="rc-note" open={Boolean(state.notes[item.id])}>
+            <summary>Your notes</summary>
+            <textarea aria-label="Your note" value={state.notes[item.id] || ''} onChange={(e) => setNote(item.id, e.target.value)} placeholder="Explain it in your own words, or write down the part you keep forgetting…" />
+            <small>Only stored in this browser.</small>
+          </details>
+        </section>
+
+        <nav className="rc-pager" aria-label="Next and previous lessons">
+          {prev ? <button onClick={() => open(prev.id)}><small><ArrowLeft aria-hidden="true" /> Previous</small><b>{prev.title}</b></button> : <span />}
+          {next ? <button className="next" onClick={() => open(next.id)}><small>Next <ArrowRight aria-hidden="true" /></small><b>{next.title}</b></button> : <span />}
+        </nav>
       </div>
     </article>
   );
