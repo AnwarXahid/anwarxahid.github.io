@@ -15,6 +15,7 @@ ui:
   nav.publications: "论文"
   nav.experience: "经历"
   nav.teaching: "教学"
+  nav.service: "服务"
   nav.writing: "文章"
   lang.menu: "切换语言"
   lang.englishOnly: "本页正文仅提供英文版。"
@@ -88,6 +89,8 @@ ui:
   home.teaching.intro: >-
     在爱荷华州立大学<a href="https://www.cs.iastate.edu/" rel="noopener">计算机科学系</a>担任助教，
     参与课程设计、编程入门和人工智能课程的教学。
+  home.service.label: "学术服务"
+  home.service.title: "专业服务"
   home.writing.label: "文章"
   home.writing.title: "研究笔记与工程手记"
   home.writing.englishNote: "文章正文为英文。"
@@ -105,6 +108,8 @@ ui:
     <strong>COMS 3720X: Introduction to Foundation Models II</strong> 两门课程。
   ta.dates: "2023 年春季 &ndash; 至今"
   ta.role: "助教"
+  service.role: "期刊审稿人"
+  service.note: "担任 ComSIS 投稿稿件的同行评审人。"
   ta.p1: >-
     负责 <strong>COM&nbsp;S&nbsp;127</strong>（编程入门）的实验课和习题课：带每周的实验、编写课程与考核材料、
     设计评分标准，并批改作业和试卷。
@@ -141,6 +146,7 @@ ui:
   aboutMe.work: "工作经历"
   aboutMe.workIntro: "精简版请见<a href=\"{{ '/#experience' | lurl }}\">主页</a>。"
   aboutMe.teaching: "教学"
+  aboutMe.service: "学术服务"
   aboutMe.skills: "技术专长"
   aboutMe.skill.pa: "程序分析"
   aboutMe.skill.mlt: "机器学习测试"
@@ -261,6 +267,7 @@ records:
     cover_caption: "面向银行业务的人脸识别与防伪。"
 
 news:
+  "2026-12-04": "担任期刊《Computer Science and Information Systems》（ComSIS）的同行评审人。"
   "2026-05-01": "上线 Today's AI：一个帮助人们发现 AI 工具并学会使用的平台，与 Wei Le 教授共同为中小学、大学和自学者打造。"
   "2025-07-01": "关于用 Soft Assertions 检测机器学习应用数值不稳定的论文被 FSE 2025 录用。"
   "2025-02-26": "关于结合地理语境、用大语言模型检测仇恨言论的预印本已发布在 arXiv。"

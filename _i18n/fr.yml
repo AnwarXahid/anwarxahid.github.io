@@ -15,6 +15,7 @@ ui:
   nav.publications: "Publications"
   nav.experience: "Parcours"
   nav.teaching: "Enseignement"
+  nav.service: "Service"
   nav.writing: "Articles"
   lang.menu: "Changer de langue"
   lang.englishOnly: "Le contenu de cette page n’existe qu’en anglais."
@@ -90,6 +91,8 @@ ui:
   home.teaching.intro: >-
     Auxiliaire d’enseignement au <a href="https://www.cs.iastate.edu/" rel="noopener">département d’informatique</a>
     d’Iowa State University&#8239;: conception de cours, initiation à la programmation et intelligence artificielle.
+  home.service.label: "Service"
+  home.service.title: "Service professionnel"
   home.writing.label: "Articles"
   home.writing.title: "Notes de recherche &amp; retours d’ingénierie"
   home.writing.englishNote: "Les articles eux-mêmes sont rédigés en anglais."
@@ -107,6 +110,8 @@ ui:
     <strong>Qi Li</strong>, au département d’informatique.
   ta.dates: "Printemps 2023 &ndash; aujourd’hui"
   ta.role: "Auxiliaire d’enseignement"
+  service.role: "Relecteur pour revue"
+  service.note: "Relecteur des manuscrits soumis à ComSIS."
   ta.p1: >-
     Encadrement des TP et des TD de <strong>COM&nbsp;S&nbsp;127</strong> (initiation à la programmation)&nbsp;&mdash;
     séances de TP hebdomadaires, supports de cours et d’évaluation, grilles de notation, correction des devoirs et des examens.
@@ -144,6 +149,7 @@ ui:
   aboutMe.work: "Expérience professionnelle"
   aboutMe.workIntro: "La version condensée se trouve sur la <a href=\"{{ '/#experience' | lurl }}\">page d’accueil</a>."
   aboutMe.teaching: "Enseignement"
+  aboutMe.service: "Service professionnel"
   aboutMe.skills: "Compétences techniques"
   aboutMe.skill.pa: "Analyse de programmes"
   aboutMe.skill.mlt: "Test de ML"
@@ -264,6 +270,7 @@ records:
     cover_caption: "Reconnaissance et anti-usurpation pour la banque."
 
 news:
+  "2026-12-04": "Relecteur pour la revue Computer Science and Information Systems (ComSIS)."
   "2026-05-01": "Lancement de Today's AI, une plateforme pour découvrir des outils d’IA et apprendre à s’en servir, créée avec Wei Le pour les élèves, les étudiants et les autodidactes."
   "2025-07-01": "Notre article sur Soft Assertions, pour détecter l’instabilité numérique dans les applications de ML, est accepté à FSE 2025."
   "2025-02-26": "Prépublication sur arXiv&#8239;: détection des discours haineux par les LLM avec contexte géographique."

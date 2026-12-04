@@ -15,6 +15,7 @@ ui:
   nav.publications: "Publicaciones"
   nav.experience: "Experiencia"
   nav.teaching: "Docencia"
+  nav.service: "Servicio"
   nav.writing: "Artículos"
   lang.menu: "Cambiar idioma"
   lang.englishOnly: "El contenido de esta página solo está disponible en inglés."
@@ -91,6 +92,8 @@ ui:
     Asistente de docencia en el <a href="https://www.cs.iastate.edu/" rel="noopener">Departamento de Ciencias de la
     Computación</a> de Iowa State University, con aportes al diseño de cursos, a la introducción a la programación y a
     la inteligencia artificial.
+  home.service.label: "Servicio"
+  home.service.title: "Servicio profesional"
   home.writing.label: "Artículos"
   home.writing.title: "Notas de investigación y apuntes de ingeniería"
   home.writing.englishNote: "Los artículos están escritos en inglés."
@@ -108,6 +111,8 @@ ui:
     <strong>Qi Li</strong>, del Departamento de Ciencias de la Computación.
   ta.dates: "Primavera 2023 &ndash; actualidad"
   ta.role: "Asistente de docencia"
+  service.role: "Revisor de revista"
+  service.note: "Revisor por pares de manuscritos enviados a ComSIS."
   ta.p1: >-
     Impartí los laboratorios y las clases prácticas de <strong>COM&nbsp;S&nbsp;127</strong> (introducción a la
     programación): laboratorios semanales, materiales del curso y de evaluación, rúbricas de calificación y corrección
@@ -146,6 +151,7 @@ ui:
   aboutMe.work: "Experiencia profesional"
   aboutMe.workIntro: "En la <a href=\"{{ '/#experience' | lurl }}\">portada</a> está la versión resumida."
   aboutMe.teaching: "Docencia"
+  aboutMe.service: "Servicio profesional"
   aboutMe.skills: "Competencias técnicas"
   aboutMe.skill.pa: "Análisis de programas"
   aboutMe.skill.mlt: "Pruebas de ML"
@@ -266,6 +272,7 @@ records:
     cover_caption: "Reconocimiento y antisuplantación para la banca."
 
 news:
+  "2026-12-04": "Participé como revisor por pares de la revista Computer Science and Information Systems (ComSIS)."
   "2026-05-01": "Lancé Today's AI, una plataforma para descubrir herramientas de IA y aprender a usarlas, creada junto con Wei Le para escolares, universitarios y personas que aprenden por su cuenta."
   "2025-07-01": "Nuestro artículo sobre Soft Assertions para detectar inestabilidad numérica en aplicaciones de ML fue aceptado en FSE 2025."
   "2025-02-26": "Publicado en arXiv el preprint sobre detección de discurso de odio con LLM y contexto geográfico."

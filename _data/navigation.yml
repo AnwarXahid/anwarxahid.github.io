@@ -20,6 +20,9 @@ main:
   - title: "Teaching"
     key: teaching
     url: /#teaching
+  - title: "Service"
+    key: service
+    url: /#service
   - title: "Writing"
     key: writing
     url: /#writing

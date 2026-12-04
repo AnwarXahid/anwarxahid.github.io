@@ -16,6 +16,7 @@ ui:
   nav.publications: "المنشورات"
   nav.experience: "الخبرات"
   nav.teaching: "التدريس"
+  nav.service: "الخدمة"
   nav.writing: "مقالات"
   lang.menu: "تغيير اللغة"
   lang.englishOnly: "محتوى هذه الصفحة متاح بالإنجليزية فقط."
@@ -90,6 +91,8 @@ ui:
   home.teaching.intro: >-
     المساعدة في التدريس في <a href="https://www.cs.iastate.edu/" rel="noopener">قسم علوم الحاسوب</a> بجامعة ولاية آيوا،
     والإسهام في تصميم المقررات ومقدمة البرمجة والذكاء الاصطناعي.
+  home.service.label: "الخدمة"
+  home.service.title: "الخدمة المهنية"
   home.writing.label: "مقالات"
   home.writing.title: "ملاحظات بحثية وتجارب هندسية"
   home.writing.englishNote: "المقالات نفسها مكتوبة بالإنجليزية."
@@ -107,6 +110,8 @@ ui:
     <strong>Qi Li</strong> في قسم علوم الحاسوب.
   ta.dates: "ربيع 2023 &ndash; حتى الآن"
   ta.role: "المساعدة في التدريس"
+  service.role: "محكّم في مجلة علمية"
+  service.note: "محكّم للمخطوطات المقدَّمة إلى ComSIS."
   ta.p1: >-
     تدريس حصص المختبر والتمارين لمقرر <strong>COM&nbsp;S&nbsp;127</strong> (مقدمة في البرمجة)&nbsp;&mdash;
     إدارة المختبرات الأسبوعية، وإعداد مواد المقرر والتقييم، وتصميم معايير التصحيح، وتصحيح الواجبات والامتحانات.
@@ -144,6 +149,7 @@ ui:
   aboutMe.work: "الخبرة المهنية"
   aboutMe.workIntro: "النسخة المختصرة في <a href=\"{{ '/#experience' | lurl }}\">الصفحة الرئيسية</a>."
   aboutMe.teaching: "التدريس"
+  aboutMe.service: "الخدمة المهنية"
   aboutMe.skills: "المهارات التقنية"
   aboutMe.skill.pa: "تحليل البرامج"
   aboutMe.skill.mlt: "اختبار نماذج تعلّم الآلة"
@@ -264,6 +270,7 @@ records:
     cover_caption: "التعرّف على الوجوه ومكافحة الانتحال للمصارف."
 
 news:
+  "2026-12-04": "شاركت محكّمًا لمجلة Computer Science and Information Systems (ComSIS)."
   "2026-05-01": "أطلقت Today's AI، منصة لاكتشاف أدوات الذكاء الاصطناعي وتعلّم استخدامها، بنيتها مع Wei Le لطلاب المدارس والجامعات ولمن يتعلّمون ذاتيًا."
   "2025-07-01": "قُبلت ورقتنا عن Soft Assertions لاكتشاف عدم الاستقرار العددي في تطبيقات تعلّم الآلة في مؤتمر FSE 2025."
   "2025-02-26": "نُشرت على arXiv مسودة أولية عن كشف خطاب الكراهية بالنماذج اللغوية الكبيرة مع السياق الجغرافي."

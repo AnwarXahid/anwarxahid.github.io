@@ -120,6 +120,21 @@ redirect_from:
 
 <section class="section">
   <div class="section-heading">
+    <h2>{% t "aboutMe.service" %}Professional service{% endt %}</h2>
+  </div>
+  <ul class="timeline">
+    <li>
+      <span class="timeline-dates">2026</span>
+      <div>
+        <h3>{% t "service.role" %}Journal Reviewer{% endt %} · <a href="https://www.comsis.org/" rel="noopener">Computer Science and Information Systems (ComSIS)</a></h3>
+        <p>{% t "service.note" %}Peer reviewer for manuscripts submitted to ComSIS.{% endt %}</p>
+      </div>
+    </li>
+  </ul>
+</section>
+
+<section class="section">
+  <div class="section-heading">
     <h2>{% t "aboutMe.skills" %}Technical strengths{% endt %}</h2>
   </div>
   <ul class="chip-list">

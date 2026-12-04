@@ -17,6 +17,7 @@ ui:
   nav.publications: "اشاعتیں"
   nav.experience: "تجربہ"
   nav.teaching: "تدریس"
+  nav.service: "خدمات"
   nav.writing: "تحریریں"
   lang.menu: "زبان بدلیں"
   lang.englishOnly: "اس صفحے کا مواد صرف انگریزی میں دستیاب ہے۔"
@@ -91,6 +92,8 @@ ui:
   home.teaching.intro: >-
     آئیووا اسٹیٹ یونیورسٹی کے <a href="https://www.cs.iastate.edu/" rel="noopener">شعبۂ کمپیوٹر سائنس</a> میں
     ٹیچنگ اسسٹنٹ کے طور پر کورس ڈیزائن، پروگرامنگ کے ابتدائی کورس اور مصنوعی ذہانت میں حصہ۔
+  home.service.label: "خدمات"
+  home.service.title: "پیشہ ورانہ خدمات"
   home.writing.label: "تحریریں"
   home.writing.title: "تحقیقی نوٹس اور انجینئرنگ کے تجربات"
   home.writing.englishNote: "تحریریں انگریزی میں ہیں۔"
@@ -108,6 +111,8 @@ ui:
     <strong>COMS 3720X: Introduction to Foundation Models II</strong> کورسز کی تیاری میں ہاتھ بٹایا۔
   ta.dates: "بہار 2023 &ndash; تاحال"
   ta.role: "ٹیچنگ اسسٹنٹ"
+  service.role: "جریدے کے مبصر"
+  service.note: "ComSIS میں جمع کرائے گئے مسودات کے ہم مرتبہ مبصر۔"
   ta.p1: >-
     <strong>COM&nbsp;S&nbsp;127</strong> (پروگرامنگ کا ابتدائی کورس) کے لیب اور ریسیٹیشن سیکشن پڑھائے &mdash;
     ہفتہ وار لیب، کورس اور جانچ کا مواد، گریڈنگ روبرک اور اسائنمنٹس و امتحانات کی جانچ۔
@@ -145,6 +150,7 @@ ui:
   aboutMe.work: "پیشہ ورانہ تجربہ"
   aboutMe.workIntro: "مختصر خاکے کے لیے <a href=\"{{ '/#experience' | lurl }}\">ہوم پیج</a> دیکھیں۔"
   aboutMe.teaching: "تدریس"
+  aboutMe.service: "پیشہ ورانہ خدمات"
   aboutMe.skills: "تکنیکی مہارتیں"
   aboutMe.skill.pa: "پروگرام اینالیسس"
   aboutMe.skill.mlt: "ML ٹیسٹنگ"
@@ -265,6 +271,7 @@ records:
     cover_caption: "بینکاری کے لیے چہرے کی پہچان اور جعل سازی کی روک تھام۔"
 
 news:
+  "2026-12-04": "جریدے Computer Science and Information Systems (ComSIS) کے لیے ہم مرتبہ مبصر کے طور پر خدمات انجام دیں۔"
   "2026-05-01": "Today's AI لانچ کیا — AI ٹولز تلاش کرنے اور انہیں استعمال کرنا سیکھنے کا پلیٹ فارم، جو پروفیسر Wei Le کے ساتھ اسکول، یونیورسٹی اور خود سیکھنے والوں کے لیے بنایا ہے۔"
   "2025-07-01": "مشین لرننگ ایپلیکیشنز میں عددی عدم استحکام پکڑنے والے Soft Assertions پر ہمارا مقالہ FSE 2025 میں منظور ہوا۔"
   "2025-02-26": "جغرافیائی سیاق کے ساتھ LLM سے نفرت انگیز تقریر کی پہچان پر پری پرنٹ arXiv پر شائع ہوا۔"

@@ -1,0 +1,336 @@
+\documentclass[11pt]{article}
+\usepackage[parfill]{parskip} % Remove paragraph indentation
+\usepackage{tabularx}
+\renewcommand{\tabularxcolumn}[1]{b{#1}}
+\usepackage{ifthen}
+\usepackage{bibentry}
+\newcommand{\comment}[1]{}
+
+\pagestyle{empty} % Suppress page numbers
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=magenta,      
+    urlcolor=cyan,
+}
+ 
+\urlstyle{same}
+\usepackage[left=0.75in,top=0.6in,right=0.75in,bottom=0.6in]{geometry} % Document margins
+\usepackage{graphicx}
+
+% Defines the rSection environment for the large sections within the CV
+\newenvironment{rSection}[1]{ % 1 input argument - section name
+  \sectionskip
+  \MakeUppercase{\bfseries #1} % Section title
+  \sectionlineskip
+  \hrule % Horizontal line
+  \begin{list}{}{ % List for each individual item in the section
+    \setlength{\leftmargin}{1.5em} % Margin within the section
+  }
+  \item[]
+}{
+  \end{list}
+}
+
+%----------------------------------------------------------------------------------------
+%   WORK EXPERIENCE FORMATTING
+%----------------------------------------------------------------------------------------
+
+\newenvironment{rSubsection}[4]{ % 4 input arguments - company name, year(s) employed, job title and location
+ {\bfseries #1} \hfill {#2} % Bold company name and date on the right
+ \ifthenelse{\equal{#3}{}}{}{ % If the third argument is not specified, don't print the job title and location line
+  \\
+  {\em #3} \hfill {\em #4} % Italic job title and location
+  }\smallskip
+  \begin{list}{$\cdot$}{\leftmargin=0em} % \cdot used for bullets, no indentation
+   \itemsep -0.5em \vspace{-0.5em} % Compress items in list together for aesthetics
+  }{
+  \end{list}
+  \vspace{0.5em} % Some space after the list of bullet points
+}
+
+% The below commands define the whitespace after certain things in the document - they can be \smallskip, \medskip or \bigskip
+\def\sectionlineskip{\medskip} % The space above the horizontal line for each section 
+\def\sectionskip{\medskip} % The space after the heading section
+\begin{document}
+
+\nobibliography{mybib}
+\bibliographystyle{unsrt}
+  
+\begin{center}
+{\huge \bfseries Anwar Hossain Zahid} \\[4pt]
+Ames, Iowa \hspace{0.25em} \textbar \hspace{0.25em} +1-515-766-1601 \hspace{0.25em} \textbar \hspace{0.25em} \href{mailto:ahzahid@iastate.edu}{ahzahid@iastate.edu} \\[4pt]
+\href{https://www.linkedin.com/in/anwar-hossain-zahid-a46195108/}{LinkedIn} \hspace{0.25em} \textbar \hspace{0.25em} \href{https://github.com/AnwarXahid}{GitHub} \hspace{0.25em} \textbar \hspace{0.25em} \href{https://anwarxahid.github.io}{Portfolio}
+\end{center}
+
+\bigbreak
+
+
+\begin{rSection}{Summary}
+Ph.D. candidate in Computer Science at Iowa State University, specializing in machine learning model debugging and software engineering. Published in ACM FSE 2025. 4+ years of industry experience in building scalable software and AI solutions. \\
+\end{rSection}
+
+
+
+\begin{rSection}{Academic Background}
+
+{\bf Ph.D. in Computer Science} \hfill {\em Spring 2023 - Present} 
+ \\ Iowa State University \hfill { \\}
+
+{\bf B.Sc. in Computer Science \& Engineering} \hfill {\em Aug 2014 - Oct 2018} 
+\\ Bangladesh University of Engineering \& Technology \hfill { \\}
+
+%Minor in Linguistics \smallskip \\
+%Member of Eta Kappa Nu \\
+%Member of Upsilon Pi Epsilon \\
+
+%{\bf{HSC (Higher Secondary School Certificate)}} \hfill {\em September 2011 - October 2013} 
+%\\ Ananda Mohan College, Dhaka Board (Science Group), Bangladesh \hfill {  GPA:   5.00/5.00 \\}
+
+%{\bf{SSC (Secondary School Certificate)}} \hfill {\em January 2009 - April 2011} 
+%\\ Mymensingh Zilla School, Dhaka Board (Science Group), Bangladesh \hfill {  GPA:   5.00/5.00 \\ \\}
+
+\end{rSection}
+
+
+%\begin{rSection}{Research Interests}
+%\begin{itemize}
+%\item   Machine Learning
+%\item   Software Engineering
+%\item   Artificial Intelligence
+%\item   Autonomous System\\ \\
+% \item   Computer Science Education 
+% \item Computer Vision
+% \item   Human-Computer Interaction
+% \item   Software Engineering
+
+%\end{itemize}
+
+%\end{rSection}
+
+
+\begin{rSection}{Research Experience}
+
+
+
+\begin{rSubsection}{Differential Debugging Framework for ML Model Versions}{Fall 2023 - present}{Research Supervisor:\\ \textbf{\href{https://weile.work/}{Dr. Wei Le}}\\ \textit{Department of Computer Science, Iowa State University}}{\\ }
+\end{rSubsection}
+
+\begin{rSubsection}{Floating-Point Arithmetic Across Compilers}{Summer 2024 - Fall 2024}{Research Supervisor:\\ \textbf{\href{https://people.llnl.gov/ilaguna}{Dr. Ignacio Laguna}}\\ \textit{Group Lead, \href{https://computing.llnl.gov/casc/parallel-systems-group}{Parallel Systems Group}}\\ \textit{ Lawrence Livermore National Laboratory}}{\\}
+\end{rSubsection}
+
+\begin{rSubsection}{\href{https://vinternship.org/}{Virtual Internship System}}{Jan 2020 - Jan 2021}{Research Supervisor:\\ \textbf{\href{https://cse.buet.ac.bd/faculty/faculty_detail/asmlatifulhoque}{Dr. Abu Sayed Md. Latiful Hoque}} \\ \textit{Department of Computer Science and Engineering,}\\ \textit{Bangladesh University of Engineering and Technology.}}{\\ } 
+\end{rSubsection}
+
+
+\begin{rSubsection}{\href{https://drive.google.com/file/d/1niLKHkkCZIC6RTYKvwPz33PSTk3ufMR-/view}{Scene Reconstruction From Multiple Static CCTV\\ Cameras}}{Dec 2018 - Oct 2019}{Research Supervisor:\\ \textbf{\href{https://cse.buet.ac.bd/faculty/faculty_detail/mmislam}{Dr. Md. Monirul Islam}} \\ \textit{Department of Computer Science and Engineering,}\\ \textit{Bangladesh University of Engineering and Technology.}}{\\ \\}
+\end{rSubsection}
+
+
+% \begin{rSubsection}{A novel study on interaction between riders and ride\\ sharing Applications}{September 2017 - October 2017}{Research Supervisor:\\ \textbf{Dr. Syed Ishtiaque Ahmed}\\ \textit{Department of Computer Science,}\\ \textit{ University of Toronto, Human Technology Interaction.}}{}
+% \end{rSubsection}
+
+
+\end{rSection}
+
+\newline 
+\newline
+\begin{rSection}{Publications}
+
+\begin{enumerate}
+    \item \bibentry{sharmin2025automatically}
+    \item \bibentry{zahid2025evaluation}
+    \item \bibentry{zahid2024testing}
+    \item \bibentry{mia2020conceptual} \\
+  \end{enumerate}
+  
+\end{rSection}
+
+
+
+%----------------------------------------------------------------------------------------------
+%Experience
+%-----------------------------------------------------------------------------------------------
+\begin{rSection}{Professional Experience}
+\begin{rSubsection}{Lawrence Livermore National Laboratory}{May 2024 - Aug 2024}{Computing Graduate, Summer Intern \\ \href{https://computing.llnl.gov/casc/parallel-systems-group}{Parallel Systems Group }}{}
+\end{rSubsection}
+
+\begin{rSubsection}{\href{https://www.revesoft.com/}{Reve Systems}}{Nov 2020 - May 2022}{Software Engineer, R\&D (E-governance)}{} 
+\end{rSubsection}
+
+\begin{rSubsection}{\href{https://www.erainfotechbd.com/}{ERA-InfoTech}}{Nov 2019 - Nov 2020}{Software Engineer, R\&D (Artificial Intelligence) }{}
+\end{rSubsection}
+
+\begin{rSubsection}{\href{https://waltonbd.com/}{Walton Digi-Tech}}{Dec 2018 - Oct 2019}{Junior Software Developer, R\&D (Mobile) \\}{}
+\end{rSubsection}
+\end{rSection}
+%\vspace{10mm}
+
+
+
+
+
+\begin{rSection}{Professional Projects}
+
+\begin{rSubsection}{Bond Management Automation Project}{Sep 2021 - May 2022}
+{}{}
+\item \textit{Description}: An ERP system for managing the bonds (domestic and international) of the National Board of Revenue (Govt. of the People's Republic of Bangladesh).
+\end{rSubsection}
+
+\begin{rSubsection}{Parliament Resource Planning}{Nov 2020 - Aug 2021}
+{}{}
+\item \textit{Description}: An exclusive resource planning for day-to-day functional activities such as accounting, procurement, project management, risk management and compliance, and supply chain operations. 
+\end{rSubsection}
+
+\begin{rSubsection}{Robotic Process Automation for Agent Banking}{May 2020 - Nov 2020}
+{}{}
+\item \textit{Description}: Automatic Transaction Verification of different Exchange Houses (Transfast, Western Union etc). 
+\end{rSubsection}
+
+\begin{rSubsection}{Foreign Remittance System for Bank Asia, BD}{Apr 2020 - Nov 2020}
+{}{}
+\item \textit{Description}: Assembled Money Transfer Company with Core Banking System(CBS).
+\end{rSubsection}
+
+\begin{rSubsection}{Face Recognition based Attendance System}{Jan 2020 - Mar 2020}
+{}{}
+\item \textit{Description}: Real-time Attendance System with Spoof Detection. 
+\end{rSubsection}
+
+\begin{rSubsection}{AVA ChatBot for Bank Asia Limited, Bangladesh}{Nov 2019 - Mar 2020}
+{}{}
+\item \textit{Description}: Developed a Fin-Tech ChatBot for Bank Asia Ltd, Bangladesh with cutting-edge interactive features like Account Opening, Balance Enquiry and other e-banking facilities. 
+\end{rSubsection}
+
+\begin{rSubsection}{Tweaking Operating System of Walton Feature Phones}{May 2019 - Jul 2019}
+{}{}
+\item \textit{Description}: Developed a Notification Feature for Walton Feature Phones.
+\end{rSubsection}
+
+\begin{rSubsection}{Custom Android ROM for Walton Mobiles}{Dec 2018 - Oct 2019}
+{}{}
+\item \textit{Description}: Developed custom Android ROM running on MTK6580 SoC. \\
+\end{rSubsection}
+
+\end{rSection}
+
+% \begin{rSection}{Personal Projects}
+% \begin{rSubsection}{Video Search Engine using Sequential Image Cognition}
+% {}{}
+
+% \item \textit{Description}: Searching videos not using the label but with the content of the videos using video understanding model. \\
+% \end{rSubsection}
+% \comment{
+% \begin{rSubsection}{Giving life to our dreams through Animation}
+% {}{}
+
+% \item \textit{Description}: I believe, every man is a potential thinker, but many of them can not express what they think and what they dream. There is discrepancy between input and output of Human Beings. For example, We live in a three dimensional world, perceived information as two dimensional images and after processing those images we delivered the information to other as speech, which dimensionality is undefined. Can you imagine the amount of information lost through this process? I want to build a system that can give life to our thoughts: unleash our dreams and make it easy to express thyself. It's my life time project. \\
+% \end{rSubsection}
+% }
+
+% \end{rSection}
+%----------------------------------------------------------------------------------------------
+%personal skills
+%-----------------------------------------------------------------------------------------------
+\begin{rSection}{Technical Strengths}
+
+\begin{tabular}{ @{} >{\bfseries}l @{\hspace{6ex}} l }
+Computer Languages &  Java, Python, JavaScript, C, C++, Oracle SQL, MySQL, Dart \\
+Software \& Tools & HTML, CSS, Network Simulator-2, CISCO Packet Tracer, Latex, \\ &  MATLAB, DialogFlow, Docker  \\
+Frameworks & Spring Boot, Flask, Django, Keras, Spring MVC, Flutter, React Native,\\
+ & AngularJS, Node.js, vue.js, Bootstrap \\
+Operating Systems & Linux(Ubuntu, Mint and Fedora), Windows, Android, MacOS, iOS \\
+Hardware & ATMega 32, Arduino, Hikey960, NeonKey
+
+\end{tabular}
+\newline
+\newline
+\end{rSection}
+
+
+
+
+%-------------------------------------------------------------------------------------------
+%EXTRA CURRICULAR ACTIVITIES
+%------------------------------------------------------------------------------------------
+\begin{rSection}{Volunteer Experience}
+
+\begin{rSubsection}{CSE Fest'18 - Technical and Cultural Festival }{May 2018}{Student Coordinator}{Dept. of CSE, BUET}
+\item Coordinated a 2-tier team of 40 people to successfully conduct professional competitions, exhibitions and programs.
+
+\item Successfully organized over 10 events including \textit{Inter University Programming Contest} \& \textit{Hackathon} together for the first time in CSE Festival, BUET.
+
+\end{rSubsection}
+
+%------------------------------------------------
+
+\begin{rSubsection}{Student Association of Mymensingh (SAM), BUET}{Aug 2017 - Dec 2018}{General Secretary}{}
+\item Coordinating over 200 active members, enthusiastic volunteers and Alumni for over an year with successfully organizing annual cultural events and picnic. 
+\end{rSubsection}
+
+% \begin{rSubsection}{BUET Math Club}{Aug 2016 - Aug 2017}{Organizing Secretary}{ }
+% \end{rSubsection}
+
+% \begin{rSubsection}{BUET System Analysis, Design and Development\\ Community}{Jan 2016 - Aug 2016}{Organizing Member}{ \\ \\ \\}
+
+\end{rSubsection}
+
+
+%------------------------------------------------
+
+
+\end{rSection}
+
+
+
+%	EXAMPLE SECTION
+%----------------------------------------------------------------------------------------
+
+
+\begin{rSection}{Academic Achievements \& Scholarship}
+\begin{rSubsection}{}{}{}{}
+\item \textbf{Honorable Mention}, Summer SLAM \& Poster Symposium, 2024, Lawrence Livermore National Laboratory \\
+\item \textbf{Technical Scholarship} from BUET \\
+% \item Ranked in the top \textbf{2\%} in the most competitive BUET entry examination, 2013
+\item Placed in top \textbf{1\%} of combined merit list in public examinations (SSC, HSC) by \textit{Ministry of Education, Bangladesh} and qualified for \textbf{Education Board Merit scholarships}\\
+\end{rSubsection}
+%Minor in Linguistics \smallskip \\
+%Member of Eta Kappa Nu \\
+%Member of Upsilon Pi Epsilon \\
+\end{rSection}
+
+
+
+% \begin{rSection}{References}
+%  \begin{tabular}{lr}
+% % Referee 1
+% \begin{minipage}[t]{3in}
+% \textbf{Dr. Md. Monirul Islam}
+
+% Department of Computer Science and \\ Engineering, Bangladesh University of \\Engineering and Technology\\
+% \textbf{Email: }\textit{mmislam@cse.buet.ac.bd \\ \\}
+% \end{minipage}
+% &
+% % Referee 2
+% \begin{minipage}[t]{3in}
+% \textbf{Dr. Md. Shohrab Hossain}
+
+% Department of Computer Science and \\ Engineering, Bangladesh University of \\Engineering and Technology\\
+% \textbf{Email: }\textit{mshohrabhossain@cse.buet.ac.bd}
+% \end{minipage}
+% &
+% % Referee 2
+% \begin{minipage}[t]{3in}
+% \textbf{Dr. Abu Sayed Md. Latiful Hoque}
+
+% Department of Computer Science and \\ Engineering, Bangladesh University of \\Engineering and Technology\\
+% \textbf{Email: }\textit{asmlatifulhoque@cse.buet.ac.bd}
+% \end{minipage}
+% \end{tabular}
+
+% \end{rSection}
+
+
+
+\end{document}

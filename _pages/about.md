@@ -253,6 +253,22 @@ redirect_from:
   </ul>
 </section>
 
+<section class="section" id="service" aria-labelledby="service-title">
+  <div class="section-heading rv">
+    <p class="section-label"><span class="mk">##</span> {% t "home.service.label" %}Service{% endt %}</p>
+    <h2 id="service-title">{% t "home.service.title" %}Professional service{% endt %}</h2>
+  </div>
+  <ul class="timeline rv">
+    <li>
+      <span class="timeline-dates">2026</span>
+      <div>
+        <h3>{% t "service.role" %}Journal Reviewer{% endt %} &middot; <a href="https://www.comsis.org/" rel="noopener">Computer Science and Information Systems (ComSIS)</a></h3>
+        <p>{% t "service.note" %}Peer reviewer for manuscripts submitted to ComSIS.{% endt %}</p>
+      </div>
+    </li>
+  </ul>
+</section>
+
 <section class="section" id="writing" aria-labelledby="writing-title">
   <div class="section-heading rv">
     <p class="section-label"><span class="mk">##</span> {% t "home.writing.label" %}Writing{% endt %}</p>
