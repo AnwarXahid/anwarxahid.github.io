@@ -1,0 +1,92 @@
+---
+import { projects } from '../../data/catalog';
+import CatalogCount from './CatalogCount.astro';
+---
+<section id="projects" class="wrap section projects" aria-labelledby="projects-title">
+  <div class="project-heading">
+    <h2 id="projects-title">Projects &amp; tools</h2>
+    <p><CatalogCount value={projects.length} /> selected builds</p>
+  </div>
+  <div class="gallery">
+    {projects.map(project => (
+      <article class="project">
+        <div class="project-visual">
+          <img width="480" height="264" loading="lazy" decoding="async" src={`/media/catalog/${project.visual}.svg`} alt={project.alt} />
+          <video muted playsinline preload="none" aria-hidden="true" data-source={`/media/catalog/${project.visual}.webm`}></video>
+          <button type="button" hidden aria-label={`Play diagram for ${project.name}`} data-name={project.name} aria-pressed="false" class="play">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path class="play-icon" d="M4 2l9 6-9 6z"/><path class="pause-icon" d="M3 2h4v12H3zM10 2h4v12h-4z"/></svg>
+          </button>
+        </div>
+        <div class="project-copy">
+          <span>{project.focus}</span>
+          <h3><a href={project.href}>{project.name}</a></h3>
+          <p>{project.summary}</p>
+        </div>
+      </article>
+    ))}
+  </div>
+</section>
+<script>
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const canHover = matchMedia('(hover: hover) and (pointer: fine)');
+  const stopOffscreen = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (!entry.isIntersecting) entry.target.querySelector('video')?.pause();
+    });
+  });
+  document.querySelectorAll<HTMLElement>('.gallery .project').forEach(card => {
+    const video = card.querySelector('video')!;
+    const button = card.querySelector('button')!;
+    button.hidden = false;
+    function setPlaying(playing: boolean) {
+      button.setAttribute('aria-pressed', String(playing));
+      button.setAttribute('aria-label', (playing ? 'Pause' : 'Play') + ' diagram for ' + button.dataset.name);
+      card.classList.toggle('playing', playing);
+    }
+    async function play() {
+      if (!video.getAttribute('src')) video.src = video.dataset.source!;
+      try { await video.play(); } catch { setPlaying(false); }
+    }
+    function autoPlay() {
+      if (!reduced.matches && canHover.matches) void play();
+    }
+    card.addEventListener('pointerenter', autoPlay);
+    card.addEventListener('pointerleave', () => video.pause());
+    card.querySelector('h3 a')?.addEventListener('focus', autoPlay);
+    card.addEventListener('focusout', event => {
+      if (!card.contains(event.relatedTarget as Node | null)) video.pause();
+    });
+    button.addEventListener('click', () => {
+      if (video.paused) void play(); else video.pause();
+    });
+    video.addEventListener('playing', () => setPlaying(true));
+    video.addEventListener('pause', () => setPlaying(false));
+    video.addEventListener('ended', () => setPlaying(false));
+    reduced.addEventListener('change', () => video.pause());
+    stopOffscreen.observe(card);
+  });
+</script>
+<style>
+  .project-heading{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:.5rem 2rem;margin-bottom:2rem}
+  .project-heading h2,.project-heading p{margin:0}
+  .project-heading p,.project-copy>span{font:400 .82rem/1.4 'IBM Plex Mono',ui-monospace,monospace;color:var(--muted)}
+  .gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(1rem,2.25vw,2rem)}
+  .project{min-width:0;border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow:hidden}
+  .project:focus-within,.project:hover{border-color:var(--accent)}
+  .project-visual{position:relative;isolation:isolate;aspect-ratio:480/264;background:#122126;border-bottom:1px solid var(--line);overflow:hidden}
+  .project-visual video,.project-visual img{display:block;width:100%;height:100%;object-fit:cover}
+  .project-visual video{position:absolute;inset:0;pointer-events:none;opacity:0}
+  .project.playing video{opacity:1}
+  .play{position:absolute;bottom:.6rem;right:.6rem;width:38px;height:38px;border:1px solid #7d9c96;border-radius:50%;display:grid;place-items:center;color:#d9fff1;background:#132421}
+  .play:not([hidden]):hover{background:#265649}
+  .play[hidden],.pause-icon,.play[aria-pressed=true] .play-icon{display:none}
+  .play[aria-pressed=true] .pause-icon{display:block}
+  .project-copy{padding:clamp(.95rem,2.1vw,1.55rem)}
+  .project-copy>span{color:var(--accent);font-size:.75rem}
+  .project-copy h3{font-size:clamp(1.28rem,2vw,1.7rem);letter-spacing:-.04em;line-height:1.12;margin:.6rem 0}
+  .project-copy h3 a{color:var(--text);text-decoration:none}
+  .project-copy h3 a:hover{text-decoration:underline;text-underline-offset:4px}
+  .project-copy p{font-size:1rem;line-height:1.48;color:var(--muted);margin:0}
+  @media(max-width:900px){.gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:560px){.gallery{grid-template-columns:minmax(0,1fr)}.project-copy{padding:1.1rem}.project-visual{aspect-ratio:2.15}}
+</style>
