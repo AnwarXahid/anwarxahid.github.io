@@ -1,0 +1,5 @@
+---
+import {profile} from '../../data/profile';
+---
+<aside class="now wrap" id="now"><a class="micro" href="#research">Currently working on</a><p>{profile.now}</p></aside>
+<style>.now{display:grid;grid-template-columns:.5fr 1.5fr;gap:2rem;align-items:start;border-top:1px solid var(--line);padding-block:2rem}.now a{color:var(--accent)}.now p{max-width:64ch;font-size:1.15rem}@media(max-width:650px){.now{grid-template-columns:1fr;gap:.65rem}}</style>
