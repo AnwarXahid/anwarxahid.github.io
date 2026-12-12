@@ -1,0 +1,70 @@
+---
+import { explainer } from "../../data/experiments";
+---
+<section class="wrap section problem-section" id="problem" aria-labelledby="problem-title">
+  <div class="problem-copy">
+    <p class="lab-label">{explainer.label}</p>
+    <h2 id="problem-title">{explainer.title}</h2>
+    <p>{explainer.intro}</p>
+  </div>
+  <div class="console">
+    <div class="console-head">
+      <span class="console-title">{explainer.sampleLabel}</span>
+      <span class="console-icon" aria-hidden="true">⌁</span>
+    </div>
+    <fieldset class="example-picker">
+      <legend class="visually-hidden">Choose an example</legend>
+      {explainer.examples.map((item, i) => <label>
+        <input type="radio" name="trace-sample" value={item.id} checked={i === 0} />
+        <span>{item.name}</span>
+      </label>)}
+    </fieldset>
+    {explainer.examples.map(item =>
+      <div class="example" data-sample={item.id}>
+        <div class="source">
+          <span class="console-tag">{item.sourceLabel}</span>
+          <p>{item.source}</p>
+        </div>
+        <div class="claim">
+          <span class="console-tag">Model claim</span>
+          <p>{item.claim} <mark>{item.extra}</mark></p>
+        </div>
+        <details>
+          <summary><span class="check-icon" aria-hidden="true">⌖</span> Inspect the evidence</summary>
+          <div class="finding"><strong>{item.status}</strong><p>{item.explanation}</p></div>
+        </details>
+      </div>
+    )}
+  </div>
+</section>
+<style>
+  .problem-section {display:grid; grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);align-items:center;gap:clamp(2rem,7vw,8rem)}
+  .lab-label,.console-tag,.console-title{font:500 .76rem/1.4 "IBM Plex Mono",ui-monospace,monospace;letter-spacing:.09em;text-transform:uppercase}
+  .lab-label{color:var(--accent);margin:0 0 1rem}
+  .problem-copy h2{max-width:12ch;margin:0 0 1.2rem}
+  .problem-copy>p:last-child,.finding p{color:var(--muted);line-height:1.65}
+  .console{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:clamp(1.15rem,3vw,2.2rem);min-width:0;position:relative;overflow:hidden}
+  .console:before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,var(--accent),transparent 70%)}
+  .console-head{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1.15rem}
+  .console-title{color:var(--text)}.console-icon{font:2rem/.8 monospace;color:var(--accent)}
+  .example-picker{border:0;padding:0;margin:0 0 1.4rem;display:flex;gap:.35rem;color:var(--muted)}
+  .example-picker label{position:relative;cursor:pointer}.example-picker input,.visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .example-picker span{display:block;border:1px solid var(--line);border-radius:99px;padding:.52rem .8rem;font:600 .86rem/1.15 inherit;font-size:.88rem}
+  .example-picker input:checked+span{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
+  .example-picker input:focus-visible+span{outline:2px solid var(--accent);outline-offset:3px}
+  .console:has(input[value="answer"]:checked) [data-sample="action"],.console:has(input[value="action"]:checked) [data-sample="answer"]{display:none}
+  .source,.claim{padding:.8rem 0;border-top:1px solid var(--line)}
+  .console-tag{color:var(--muted);font-size:.69rem}
+  .source p,.claim p,.finding p{margin:.4rem 0 0}
+  .source p{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.87rem;line-height:1.6;color:var(--muted)}
+  .claim p{font-size:clamp(1.1rem,2.1vw,1.55rem);line-height:1.32;color:var(--text);letter-spacing:-.025em}
+  mark{color:inherit;background:transparent}.example:has(details[open]) mark{background:color-mix(in srgb,var(--accent) 17%,transparent);text-decoration:underline dashed var(--accent);text-underline-offset:3px}
+  details{margin-top:.55rem}
+  summary{color:var(--accent);cursor:pointer;font-weight:600;width:fit-content;min-height:2.6rem;display:flex;align-items:center;gap:.5rem;list-style:none}
+  summary::-webkit-details-marker{display:none}
+  .check-icon{font:1.35rem monospace}
+  .finding{border-inline-start:2px solid var(--accent);padding:.35rem .9rem;margin:.4rem 0}
+  .finding strong{color:var(--text)}
+  .finding p{font-size:.95rem}
+  @media(max-width:760px){.problem-section{grid-template-columns:1fr;gap:1.5rem}.problem-copy h2{max-width:17ch}}
+</style>
