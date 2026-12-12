@@ -1,0 +1,26 @@
+---
+import '../styles/research.css';
+import { profile, navigation } from '../data/profile';
+import {locales, localeCodes, LOCALE_STORAGE_KEY, type SiteLocale} from '../i18n/locales';
+interface Props { title?:string; description?:string; locale?:SiteLocale; }
+const {title = 'Anwar Hossain Zahid · Trustworthy AI Research', description = profile.description, locale = 'en'} = Astro.props;
+const home = locale === 'en' ? '/' : `/${locale}/`;
+const canonical = new URL(Astro.url.pathname,Astro.site);
+---
+<!doctype html><html lang={locales[locale].lang} dir={locales[locale].dir} data-locale={locale}>
+<head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>{title}</title>
+<meta name="description" content={description}/><meta name="author" content={profile.name}/><link rel="canonical" href={canonical}/>
+<link rel="icon" href="/media/research/mark.svg"/><link rel="preload" as="font" href="/fonts/space-grotesk-latin.woff2" type="font/woff2" crossorigin="anonymous"/>
+<meta property="og:type" content="website"/><meta property="og:title" content={title}/><meta property="og:description" content={description}/><meta property="og:url" content={canonical}/><meta property="og:image" content={new URL('/media/research/field-social.jpg',Astro.site)}/><meta name="twitter:card" content="summary_large_image"/><meta name="theme-color" content="#09100f"/>
+<link rel="alternate" type="application/rss+xml" href="/feed.xml" title="Research notes"/>
+<script is:inline define:vars={{key:LOCALE_STORAGE_KEY, locale, codes:localeCodes}} >try{if(localStorage.theme==='light')document.documentElement.dataset.theme='light';const l=localStorage.getItem(key);if(locale==='en' && l && l!=='en' && codes.includes(l))location.replace('/'+l+location.pathname+location.search+location.hash)}catch{}</script>
+</head><body><a class="skip" href="#main">Skip to content</a>
+<header class="mast"><div class="wrap bar"><a class="wordmark" href={home}><img src="/media/research/mark.svg" width="36" height="36" alt=""/><span>Anwar Zahid</span></a>
+<button class="menu-toggle" aria-controls="primary-nav" aria-expanded="false">Menu</button>
+<nav id="primary-nav" aria-label="Primary navigation">{navigation.map(([name,id])=><a data-spy={id} href={home+'#'+id}>{name}</a>)}<a href={home+'lab/'} aria-label="Unsupervised Lab">Lab</a></nav>
+<button class="theme-button" aria-label="Switch to light theme" title="Change theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button>
+<a class="nav-contact" href={home+'#contact'}>Contact</a></div></header>
+<main id="main"><slot/></main>
+<footer class="wrap end"><a class="wordmark" href={home}><img src="/media/research/mark.svg" width="26" height="26" alt=""/>Anwar Zahid</a><span>© {new Date().getUTCFullYear()} · Ames, Iowa</span><details class="lang-menu"><summary>Languages</summary><ul>{localeCodes.map(l=><li><a data-locale-choice={l} lang={locales[l].lang} href={l==='en'?'/':'/'+l+'/'}>{locales[l].name}</a></li>)}</ul></details><a href="#main">Back to top ↑</a></footer>
+<script src="/i18n.js" is:inline defer></script><script>import '../scripts/research';</script>
+</body></html>
