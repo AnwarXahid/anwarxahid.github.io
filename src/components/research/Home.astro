@@ -1,0 +1,23 @@
+---
+import Research from '../../layouts/Research.astro';
+import Hero from './Hero.astro';
+import Problem from './Problem.astro';
+import Featured from './Featured.astro';
+import Papers from './Papers.astro';
+import Projects from './Projects.astro';
+import Teaching from './Teaching.astro';
+import Writing from './Writing.astro';
+import About from './About.astro';
+import Now from './Now.astro';
+import Contact from './Contact.astro';
+import {profile} from '../../data/profile';
+import type {SiteLocale} from '../../i18n/locales';
+import {translations} from '../../lib/portfolio';
+const {locale='en'} = Astro.props as {locale?:SiteLocale};
+const translated = (await translations(locale)).ui;
+---
+<Research locale={locale}><Hero locale={locale}/>
+{locale!=='en' && <nav class="wrap language-index" aria-label="Translated sections">{[['about-me','nav.about'],['publications','nav.publications'],['blog','nav.writing'],['lab','nav.lab']].map(([url,key])=><a href={'/'+locale+'/'+url+'/'}>{translated?.[key]||url}</a>)}</nav>}
+<div lang="en" dir="ltr"><Now/><Problem/><Featured/><Papers/><Projects/><Teaching/><Writing/><About/><Contact/></div>
+<script type="application/ld+json" set:html={JSON.stringify({'@context':'https://schema.org','@type':'Person',name:profile.name,url:Astro.site,affiliation:{'@type':'CollegeOrUniversity',name:profile.institution},sameAs:profile.links.map(l=>l[1])})}/></Research>
+<style>.language-index{display:flex;flex-wrap:wrap;gap:1.2rem;padding-block:1rem}</style>

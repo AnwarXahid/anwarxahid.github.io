@@ -1,0 +1,37 @@
+---
+import Research from '../../layouts/Research.astro';
+import {renderPortfolio,type RecordPage} from '../../lib/portfolio';
+import type {SiteLocale} from '../../i18n/locales';
+import {papers} from '../../data/catalog';
+interface Props {page:RecordPage;all:RecordPage[];locale:SiteLocale}
+const {page,all,locale}=Astro.props;
+const body=await renderPortfolio(page,all,locale,true);
+const lab=page.url==='/lab/';
+const paper=papers.find(p=>p.details===page.url);
+const project=page.path.startsWith('_portfolio/');
+const projectImage=String(page.image||'/media/catalog/lab.svg');
+const projectHref=String(page.demo||page.github||'');
+---
+<Research locale={locale} title={String(page.title)+' · Anwar Zahid'} description={String(page.excerpt||'Research and engineering by Anwar Hossain Zahid').replace(/<[^>]+>/g,'')}>
+{lab && <link rel="stylesheet" href="/assets/css/tool-icons.css"/>}
+<div class:list={['wrap archive',{lab,'detail':!page.path.startsWith('_pages')}]} >
+{paper&&<img class="record-cover" src={paper.thumbnail} alt={paper.thumbnailAlt}/>}
+{project&&<img class="record-cover" src={projectImage} alt=""/>}
+<div set:html={body}/>
+{project&&projectHref&&<a class="pill" href={projectHref}>{page.demo?'Open project':'Source code'}</a>}
+</div></Research>
+<style is:global>
+.archive{padding-block:clamp(3rem,6vw,6rem);min-height:70vh}.archive.detail{max-width:850px}.archive h1{font-size:clamp(2.3rem,5vw,5rem);line-height:1.06;letter-spacing:-.06em;margin:.45em 0}.archive h2,.archive h3{line-height:1.15;letter-spacing:-.035em}.archive h2{font-size:clamp(1.65rem,3vw,3.2rem)}.archive p,.archive li{line-height:1.7}.archive p{margin-block:.9em}.archive .section{padding-block:2rem}.archive .badge,.archive .eyebrow,.archive .cover-label,.archive time{color:var(--accent);font-family:var(--mono)}.archive :is(.page__content,.post-content,.back-link,.writing-more,.publication-links,.project-links,.timeline,.blog-cards,.publication-list,.project-grid){margin-block:1.6rem}.archive :is(.publication-links,.project-links,.intro-links){display:flex;gap:1.3rem;flex-wrap:wrap}.archive :is(.blog-card,.publication-card,.project-card){display:block;padding:1.5rem;background:var(--surface);border:1px solid var(--line);border-radius:4px}.archive :is(.blog-cards,.project-grid,.publication-list){display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}.archive pre{overflow:auto;padding:1rem;background:var(--surface);white-space:pre-wrap;overflow-wrap:anywhere}.archive .record-cover{width:min(100%,380px);height:auto;max-height:210px;object-fit:contain;background:var(--surface);border-radius:5px}.archive .work-cover{display:flex;flex-direction:column;gap:.4rem;padding:1rem;background:var(--bg)}.archive .cover-title{font-size:1.4rem}.archive .chips,.archive .chip-list{display:flex;gap:1rem;flex-wrap:wrap}.archive .timeline li{margin-bottom:1.2rem}.archive .lab-hero{max-width:800px}.archive .lab-hero span{color:var(--accent)}.archive .lab-jump{display:flex;gap:.65rem;flex-wrap:wrap;margin-block:2rem}.archive .lab-jump a{border:1px solid var(--line);padding:.55rem 1rem;border-radius:4px;text-decoration:none}.archive .lab-group{margin-block:3rem}.archive .tiles{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem;margin-top:1.2rem}.archive .tile{height:200px;display:grid;grid-template-rows:95px auto 1fr;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:1rem;text-decoration:none}.archive .tile:hover{border-color:var(--accent)}.archive .tile svg{width:78px;height:78px}.archive .tile-name{font-weight:600}.archive .tile-hint{color:var(--muted);font-size:.88rem;align-self:start}.archive .tile-art{display:grid;place-items:center;justify-self:start}.archive ul{padding-inline-start:1.4rem}.archive .tiles{padding:0}.archive .blog-card{text-decoration:none}.archive :is(.read-more,.publication-links a,.back-link a){color:var(--accent)}@media(max-width:650px){.archive .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.archive .tile{height:212px;line-height:1.3}}.archive .post-content img{height:auto}.archive .prose blockquote{border-inline-start:3px solid var(--accent);padding-inline-start:1rem;margin-inline:0}
+</style>
+<script>
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy-target]')) {
+    button.onclick = async () => {
+      const text = document.getElementById(button.dataset.copyTarget!)?.textContent;
+      if (!text) return;
+      const previous = button.textContent;
+      try { await navigator.clipboard.writeText(text.trim()); button.textContent = button.dataset.copied || 'Copied'; }
+      catch { button.textContent = button.dataset.copyFailed || 'Copy failed'; }
+      setTimeout(() => { button.textContent = previous; }, 1800);
+    };
+  }
+</script>

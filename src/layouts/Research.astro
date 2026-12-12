@@ -5,6 +5,7 @@ import {locales, localeCodes, LOCALE_STORAGE_KEY, type SiteLocale} from '../i18n
 interface Props { title?:string; description?:string; locale?:SiteLocale; }
 const {title = 'Anwar Hossain Zahid · Trustworthy AI Research', description = profile.description, locale = 'en'} = Astro.props;
 const home = locale === 'en' ? '/' : `/${locale}/`;
+const basePath = locale === 'en' ? Astro.url.pathname : Astro.url.pathname.slice(locale.length + 1) || '/';
 const canonical = new URL(Astro.url.pathname,Astro.site);
 ---
 <!doctype html><html lang={locales[locale].lang} dir={locales[locale].dir} data-locale={locale}>
@@ -21,6 +22,6 @@ const canonical = new URL(Astro.url.pathname,Astro.site);
 <button class="theme-button" aria-label="Switch to light theme" title="Change theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button>
 <a class="nav-contact" href={home+'#contact'}>Contact</a></div></header>
 <main id="main"><slot/></main>
-<footer class="wrap end"><a class="wordmark" href={home}><img src="/media/research/mark.svg" width="26" height="26" alt=""/>Anwar Zahid</a><span>© {new Date().getUTCFullYear()} · Ames, Iowa</span><details class="lang-menu"><summary>Languages</summary><ul>{localeCodes.map(l=><li><a data-locale-choice={l} lang={locales[l].lang} href={l==='en'?'/':'/'+l+'/'}>{locales[l].name}</a></li>)}</ul></details><a href="#main">Back to top ↑</a></footer>
+<footer class="wrap end"><a class="wordmark" href={home}><img src="/media/research/mark.svg" width="26" height="26" alt=""/>Anwar Zahid</a><span>© {new Date().getUTCFullYear()} · Ames, Iowa</span><details class="lang-menu"><summary>Languages</summary><ul>{localeCodes.map(l=><li><a data-locale-choice={l} lang={locales[l].lang} href={(l==='en'?'':'/'+l)+basePath}>{locales[l].name}</a></li>)}</ul></details><a href="#main">Back to top ↑</a></footer>
 <script src="/i18n.js" is:inline defer></script><script>import '../scripts/research';</script>
 </body></html>

@@ -94,7 +94,7 @@ export function translations(locale:SiteLocale):Promise<Translations>{
 const recordId=(record:RecordPage)=>path.basename(record.path).replace(/\.(md|html)$/,'');
 const overlay=(record:RecordPage,t:Translations)=>({...record,...t.records?.[recordId(record)]});
 
-export async function renderPortfolio(page:RecordPage, all:RecordPage[], locale:SiteLocale=defaultLocale){
+export async function renderPortfolio(page:RecordPage, all:RecordPage[], locale:SiteLocale=defaultLocale, bodyOnly=false){
  const t=await translations(locale);
  const translated=locale===defaultLocale||isTranslatedPage(page);
  const site=parse(await fs.readFile('_config.yml','utf8'));
@@ -123,6 +123,6 @@ export async function renderPortfolio(page:RecordPage, all:RecordPage[], locale:
  // HTML-first portfolio pages must not turn indented Liquid loops into code blocks.
  if(!page.content.trimStart().startsWith('<'))content=md.render(content);
  let layout=page.layout;
- while(layout){const parsed=matter(await fs.readFile(`_layouts/${layout}.html`,'utf8')); content=await engine.parseAndRender(parsed.content,{...context,content});layout=parsed.data.layout;}
+ while(layout && !(bodyOnly && layout==='lab')){const parsed=matter(await fs.readFile(`_layouts/${layout}.html`,'utf8')); content=await engine.parseAndRender(parsed.content,{...context,content});layout=parsed.data.layout;}
  return content;
 }
