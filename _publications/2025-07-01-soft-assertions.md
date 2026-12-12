@@ -1,4 +1,7 @@
 ---
+topic: "Numerical reliability"
+thumbnail: "/media/catalog/guards.svg"
+thumbnail_alt: "A signal crosses a learned guard band."
 cover_label: "ML reliability"
 cover_title: "Soft Assertions"
 cover_caption: "Find the bugs hidden in the numbers."

@@ -1,0 +1,26 @@
+---
+interface Props { value: number; }
+const { value } = Astro.props;
+---
+<span class="catalog-count" data-count={value}>{value}</span>
+<script>
+  const numbers = document.querySelectorAll<HTMLElement>('.catalog-count');
+  if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        observer.unobserve(entry.target);
+        const node = entry.target as HTMLElement;
+        const total = Number(node.dataset.count);
+        const started = performance.now();
+        function update(now: number) {
+          const progress = Math.min(1, (now - started) / 620);
+          node.textContent = String(Math.round(total * (1 - (1 - progress) ** 3)));
+          if (progress < 1) requestAnimationFrame(update);
+        }
+        requestAnimationFrame(update);
+      }
+    }, { threshold: .75 });
+    numbers.forEach(node => observer.observe(node));
+  }
+</script>

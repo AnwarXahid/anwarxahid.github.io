@@ -1,0 +1,100 @@
+---
+import { citationSnapshot, papers } from '../../data/catalog';
+import CatalogCount from './CatalogCount.astro';
+const topics = [...new Set(papers.map(paper => paper.topic))].sort();
+const years = [...new Set(papers.map(paper => paper.year))].sort((a, b) => b - a);
+const checked = new Date(citationSnapshot.checkedOn).toLocaleDateString('en-US', {
+  month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC',
+});
+---
+<section id="publications" class="wrap section papers" aria-labelledby="paper-title">
+  <div class="paper-heading">
+    <h2 id="paper-title">Publications</h2>
+    <div class="metrics">
+      <div><strong><CatalogCount value={papers.length} /></strong><span>Papers</span></div>
+      <div><strong><CatalogCount value={citationSnapshot.count} /></strong>
+        <a href={citationSnapshot.source}>Scholar citations</a><small>{checked}</small>
+      </div>
+    </div>
+  </div>
+  <div class="filters" data-paper-filters hidden>
+    <label>Topic<select id="publication-topic"><option value="">All topics</option>{topics.map(topic => <option>{topic}</option>)}</select></label>
+    <label>Year<select id="publication-year"><option value="">All years</option>{years.map(year => <option>{year}</option>)}</select></label>
+    <span role="status" id="publication-count">{papers.length} papers</span>
+  </div>
+  <div class="paper-list">
+    {papers.map(paper => (
+      <article class="paper-row" data-topic={paper.topic} data-year={paper.year}>
+        <img width="152" height="97" loading="lazy" decoding="async" src={paper.thumbnail} alt={paper.thumbnailAlt} />
+        <div class="paper-info">
+          <div class="metadata"><span class="venue">{paper.venue}</span><span>{paper.year}</span></div>
+          <h3><a href={paper.details}>{paper.title}</a></h3>
+          <p>{paper.authors}</p>
+          <div class="resources">
+            <a href={paper.url} aria-label={`Read paper: ${paper.title}`}>Paper</a>
+            {paper.code && <a href={paper.code} aria-label={`Code for ${paper.title}`}>Code</a>}
+            {paper.slides && <a href={paper.slides} aria-label={`Slides for ${paper.title}`}>Slides</a>}
+          </div>
+        </div>
+      </article>
+    ))}
+    <div id="publication-empty" hidden><p>No papers match this topic and year.</p><button type="button" id="publication-reset">Show all papers</button></div>
+  </div>
+</section>
+<script>
+  const root = document.querySelector<HTMLElement>('#publications');
+  if (root) {
+    const topic = root.querySelector<HTMLSelectElement>('#publication-topic')!;
+    const year = root.querySelector<HTMLSelectElement>('#publication-year')!;
+    const rows = root.querySelectorAll<HTMLElement>('[data-topic]');
+    const status = root.querySelector<HTMLElement>('#publication-count')!;
+    const empty = root.querySelector<HTMLElement>('#publication-empty')!;
+    root.querySelector<HTMLElement>('[data-paper-filters]')!.hidden = false;
+    function filter() {
+      let count = 0;
+      for (const row of rows) {
+        row.hidden = Boolean((topic.value && row.dataset.topic !== topic.value) || (year.value && row.dataset.year !== year.value));
+        if (!row.hidden) count += 1;
+      }
+      status.textContent = count + (count === 1 ? ' paper' : ' papers');
+      empty.hidden = count !== 0;
+    }
+    topic.addEventListener('change', filter);
+    year.addEventListener('change', filter);
+    root.querySelector('#publication-reset')!.addEventListener('click', () => {
+      topic.value = ''; year.value = ''; filter(); topic.focus();
+    });
+    filter();
+  }
+</script>
+<style>
+  .paper-heading,.filters,.metadata,.metrics,.resources{display:flex;align-items:center}
+  .paper-heading{justify-content:space-between;gap:2rem;flex-wrap:wrap;margin-bottom:2rem}
+  .paper-heading h2{margin:0}
+  .metrics{gap:1.6rem;align-items:flex-start}
+  .metrics>div{display:grid;gap:.16rem;padding-left:1rem;border-left:1px solid var(--line)}
+  .metrics strong{font-size:clamp(1.7rem,3.1vw,2.5rem);line-height:1;letter-spacing:-.055em;color:var(--accent);font-variant-numeric:tabular-nums}
+  .metrics span,.metrics a,.metrics small{font-size:.8rem;color:var(--muted)}
+  .metrics strong :global(span){font-size:inherit;color:inherit}
+  .metrics small{font-size:.72rem}
+  .filters{gap:1rem;flex-wrap:wrap;padding:1rem 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .filters label,.metadata,.resources,.filters [role=status]{font:400 .8rem/1.4 'IBM Plex Mono',ui-monospace,monospace}
+  .filters label{display:flex;align-items:center;gap:.55rem;color:var(--muted)}
+  select{font:inherit;color:var(--text);background-color:var(--surface);border:1px solid var(--line);border-radius:5px;padding:.58rem 2rem .58rem .75rem;max-width:100%;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23778586' stroke-width='2'/%3E%3C/svg%3E");background-position:right .55rem center;background-repeat:no-repeat}
+  .filters [role=status]{margin-inline-start:auto;color:var(--muted)}
+  .paper-row{display:grid;grid-template-columns:clamp(125px,16vw,205px) minmax(0,1fr);gap:clamp(1rem,3.5vw,3.25rem);align-items:center;padding:1.55rem 0;border-bottom:1px solid var(--line)}
+  .paper-row img{width:100%;height:auto;aspect-ratio:1.77;object-fit:cover;border:1px solid var(--line);border-radius:5px}
+  .metadata,.resources{gap:.55rem;flex-wrap:wrap}
+  .metadata{color:var(--muted)}
+  .venue{color:var(--accent);font-size:.74rem}
+  .metadata span+span:before{content:'·';padding-inline-end:.55rem}
+  .paper-info h3{font-size:clamp(1.14rem,1.8vw,1.55rem);line-height:1.18;letter-spacing:-.025em;margin:.45rem 0;font-weight:600}
+  .paper-info h3 a{color:var(--text);text-decoration:none}
+  .paper-info h3 a:hover{text-decoration:underline;text-underline-offset:3px}
+  .paper-info p{margin:0;font-size:.93rem;line-height:1.5;color:var(--muted)}
+  .resources{margin-top:.6rem}.resources a,#publication-reset{display:inline-flex;align-items:center;min-height:32px;padding:.15rem .7rem;color:var(--text);border:1px solid var(--line);border-radius:4px;background:var(--surface);text-decoration:none}
+  .resources a:hover,#publication-reset:hover{border-color:var(--accent);color:var(--accent)}
+  #publication-empty{padding:1.5rem 0}
+  [hidden]{display:none!important}
+  @media(max-width:600px){.paper-heading{gap:1.2rem}.metrics{gap:.9rem}.paper-row{grid-template-columns:70px minmax(0,1fr);align-items:start;gap:.8rem}.paper-row img{aspect-ratio:1;object-fit:cover}.filters{gap:.7rem}.filters label{display:grid;gap:.2rem}.filters [role=status]{align-self:end;margin-inline-start:0;margin-bottom:.6rem}}
+</style>

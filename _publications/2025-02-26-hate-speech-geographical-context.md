@@ -1,4 +1,7 @@
 ---
+topic: "Language models"
+thumbnail: "/media/catalog/context.svg"
+thumbnail_alt: "Connected regions on a geographic grid."
 cover_label: "LLM evaluation"
 cover_title: "Context matters."
 cover_caption: "Hate speech detection across geographies."
@@ -10,6 +13,7 @@ date: 2025-02-26
 venue: "arXiv:2502.19612"
 authors: "Anwar Hossain Zahid, Monoshi Kumar Roy, and Swarna Das"
 paperurl: "https://arxiv.org/abs/2502.19612"
+code: "https://github.com/AnwarXahid/Hate-Speech-on-Geography"
 citation: "Anwar Hossain Zahid, Monoshi Kumar Roy, and Swarna Das. Evaluation of Hate Speech Detection Using Large Language Models and Geographical Contextualization. arXiv:2502.19612, 2025."
 bibtex: |
   @misc{zahid2025hatespeech,

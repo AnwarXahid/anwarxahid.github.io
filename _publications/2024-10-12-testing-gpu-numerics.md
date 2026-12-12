@@ -1,4 +1,7 @@
 ---
+topic: "Numerical reliability"
+thumbnail: "/media/catalog/gpu.svg"
+thumbnail_alt: "Two GPU chips run the same test."
 cover_label: "GPU numerics"
 cover_title: "NVIDIA / AMD"
 cover_caption: "Same computation. Different results."

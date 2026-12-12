@@ -1,4 +1,7 @@
 ---
+topic: "Education"
+thumbnail: "/media/catalog/learning.svg"
+thumbnail_alt: "A sequence of connected learning modules."
 cover_label: "Software engineering education"
 cover_title: "Learn by building."
 cover_caption: "A conceptual platform for virtual internships."
