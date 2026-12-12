@@ -1,0 +1,107 @@
+---
+import { directions, featuredSection } from "../../data/experiments";
+---
+<section class="wrap section directions" id="research" aria-labelledby="research-title">
+  <div class="direction-intro">
+    <div><p class="direction-label">{featuredSection.label}</p><h2 id="research-title">{featuredSection.title}</h2></div>
+    <p>{featuredSection.intro}</p>
+  </div>
+  <div class="direction-grid">
+    {directions.map(item =>
+      <article class="direction-card" data-preview>
+        <figure>
+          <div class="preview-screen">
+            <img src={`/media/research/${item.slug}.webp`} alt={item.alt} loading="lazy" decoding="async" width="720" height="400" />
+            <video data-src={`/media/research/${item.slug}.webm`} muted loop playsinline preload="none" aria-hidden="true"></video>
+            <button class="preview-control" aria-label={`Play ${item.name} illustration`} aria-pressed="false" type="button" hidden>
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path class="play" d="M6 3.5 16 10 6 16.5z" fill="currentColor"/><path class="pause" d="M5 4h3.5v12H5zm6.5 0H15v12h-3.5z" fill="currentColor"/></svg>
+            </button>
+          </div>
+          <figcaption>{item.caption}</figcaption>
+        </figure>
+        <div class="direction-body">
+          <p class="direction-label">{item.topic}</p>
+          <h3>{item.name}</h3><p>{item.description}</p>
+          <details><summary>Research question <span aria-hidden="true">+</span></summary><p>{item.detail}</p></details>
+        </div>
+      </article>
+    )}
+  </div>
+</section>
+<script>
+  const hoverAllowed = matchMedia("(hover: hover) and (prefers-reduced-motion: no-preference)");
+  const previews = document.querySelectorAll<HTMLElement>("[data-preview]");
+  for (const card of previews) {
+    const video = card.querySelector("video")!;
+    const control = card.querySelector<HTMLButtonElement>(".preview-control")!;
+    const name = card.querySelector("h3")!.textContent;
+    let userPaused = false;
+    let userPlaying = false;
+    let pointerInside = false;
+
+    function stop() {
+      video.pause();
+      card.removeAttribute("data-playing");
+      control.setAttribute("aria-pressed", "false");
+      control.setAttribute("aria-label", `Play ${name} illustration`);
+    }
+    async function play() {
+      video.src ||= video.dataset.src!;
+      try {
+        await video.play();
+        card.dataset.playing = "";
+        control.setAttribute("aria-pressed", "true");
+        control.setAttribute("aria-label", `Pause ${name} illustration`);
+      } catch { stop(); }
+    }
+    function automatic() {
+      if (hoverAllowed.matches && !userPaused && !userPlaying) void play();
+    }
+    control.hidden = false;
+    card.addEventListener("pointerenter", () => {pointerInside = true; automatic();});
+    card.addEventListener("pointerleave", () => {
+      pointerInside = false;
+      if (!userPlaying && !card.contains(document.activeElement)) {userPaused = false;stop();}
+    });
+    card.addEventListener("focusin", automatic);
+    card.addEventListener("focusout", e => {
+      if (!card.contains(e.relatedTarget as Node) && !pointerInside && !userPlaying) {userPaused = false;stop();}
+    });
+    control.addEventListener("click", () => {
+      if (video.paused) {userPaused = false; userPlaying = true; void play();}
+      else {userPaused = true; userPlaying = false; stop();}
+    });
+    new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) {userPlaying = false;stop();}
+    }).observe(card);
+    document.addEventListener("visibilitychange", () => {if(document.hidden) {userPlaying = false;stop();}});
+    hoverAllowed.addEventListener("change", () => {userPlaying = false;stop();});
+  }
+</script>
+<style>
+  .direction-intro{display:flex;justify-content:space-between;align-items:end;gap:2rem;margin-bottom:clamp(1.5rem,4vw,3rem)}
+  .direction-label,figcaption{font:500 .76rem/1.4 "IBM Plex Mono",ui-monospace,monospace}
+  .direction-label{color:var(--accent);letter-spacing:.09em;text-transform:uppercase;margin:0 0 .9rem}
+  .direction-intro h2,.direction-body h3{margin:0;line-height:1.07;letter-spacing:-.045em}
+  .direction-intro>p{color:var(--muted);line-height:1.6;max-width:37ch;margin:0}
+  .direction-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(.9rem,1.8vw,1.7rem);align-items:start}
+  .direction-card{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface);min-width:0}
+  figure{margin:0;position:relative}
+  .preview-screen{position:relative;isolation:isolate;aspect-ratio:1.8;background:#10191a}
+  .preview-screen img,.preview-screen video{width:100%;height:100%;display:block;object-fit:cover}
+  video{position:absolute;inset:0;opacity:0;pointer-events:none}
+  [data-playing] video{opacity:1}
+  figcaption{color:var(--muted);padding:.55rem 1rem;border-block:1px solid var(--line);font-size:.69rem}
+  .preview-control{position:absolute;right:.65rem;bottom:.65rem;width:2.6rem;height:2.6rem;border-radius:50%;border:1px solid #79968a;color:#f0fff9;background:#081911;display:grid;place-items:center;cursor:pointer}
+  .preview-control[hidden]{display:none}
+  .preview-control svg{width:1.05rem;height:1.05rem}
+  .pause,[data-playing] .play{display:none}[data-playing] .pause{display:block}
+  .direction-body{padding:clamp(1.2rem,2vw,1.8rem)}
+  .direction-body h3{font-size:clamp(1.6rem,2.2vw,2.4rem)}
+  .direction-body>p:not(.direction-label),details p{color:var(--muted);line-height:1.6}
+  details{border-top:1px solid var(--line);margin-top:1.4rem}
+  summary{display:flex;justify-content:space-between;align-items:center;cursor:pointer;color:var(--text);font-weight:600;list-style:none;padding:.85rem 0 0}
+  summary::-webkit-details-marker{display:none}summary span{color:var(--accent);font-family:monospace;font-size:1.35rem}details[open] summary span{transform:rotate(45deg)}
+  @media (max-width:800px){.direction-intro{align-items:start;flex-direction:column;gap:.9rem}.direction-grid{grid-template-columns:1fr}.direction-card{display:grid;grid-template-columns:1fr 1fr;align-items:center}figcaption{border-bottom:0}.direction-intro>p{max-width:53ch}}
+  @media (max-width:560px){.direction-card{display:block}figcaption{border-bottom:1px solid var(--line)}}
+</style>
