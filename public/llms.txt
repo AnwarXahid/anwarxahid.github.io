@@ -4,20 +4,20 @@
 
 ## Start here
 
-- [Homepage](https://anwarxahid.github.io/): Research and project overview.
-- [Unsupervised Lab](https://anwarxahid.github.io/lab/): Browser tools, experiments, and games.
-- [Sitemap](https://anwarxahid.github.io/sitemap.xml): All public page URLs.
+- [Homepage](https://anwarzahid.tech/): Research and project overview.
+- [Unsupervised Lab](https://anwarzahid.tech/lab/): Browser tools, experiments, and games.
+- [Sitemap](https://anwarzahid.tech/sitemap.xml): All public page URLs.
 
 ## Carry My Bro
 
-- [Play Carry My Bro](https://anwarxahid.github.io/game/): A free, single-player endless runner that works in a browser on desktop and mobile. The game interface is in English.
+- [Play Carry My Bro](https://anwarzahid.tech/game/): A free, single-player endless runner that works in a browser on desktop and mobile. The game interface is in English.
 - Collect brothers to build a taller crew, change between three lanes to dodge barriers, and duck beneath bridges to keep the crew together.
 - Controls: left/right arrow keys or A/D to change lanes; Space or down arrow to duck; P to pause. On touch devices, swipe or use the on-screen controls.
 - The soundtrack and sound effects are optional and start only when the player turns sound on.
 
 ## Save My Bro
 
-- [Play Save My Bro](https://anwarxahid.github.io/game/save-my-bro/): A free, three-round sky rescue browser game for desktop and mobile. The game interface is in English.
+- [Play Save My Bro](https://anwarzahid.tech/game/save-my-bro/): A free, three-round sky rescue browser game for desktop and mobile. The game interface is in English.
 - Move left and right to catch falling brothers; a parachute opens for each rescue while the player continues to fall. Catching a brother who already has a parachute also restores a heart.
 - Reach each round's rescue target before the ground arrives. Debris costs a heart; a missed target or empty health meter lets the player retry that round.
 - Controls: left/right arrow keys or A/D; drag across the game area or use the on-screen arrow buttons on touch devices. P pauses. Original music starts with the game and can be toggled.
@@ -26,12 +26,12 @@
 
 These services process input locally in the browser. Interfaces are in English.
 
-- [Image Compress](https://anwarxahid.github.io/services/image-compress/): Make a JPG, PNG, or WebP smaller. Preview the result and download it.
-- [PDF Merge](https://anwarxahid.github.io/services/pdf-merge/): Put PDF files in the right order and combine them into one document.
-- [Text Clean](https://anwarxahid.github.io/services/text-clean/): Trim lines, remove extra spaces, and clean up pasted text.
-- [JSON Format](https://anwarxahid.github.io/services/json-format/): Validate, format, or minify JSON while keeping number precision intact.
-- [Text Compare](https://anwarxahid.github.io/services/text-compare/): Compare two texts line by line.
-- [QR generator](https://anwarxahid.github.io/exam/qr/): Create QR codes in the browser.
+- [Image Compress](https://anwarzahid.tech/services/image-compress/): Make a JPG, PNG, or WebP smaller. Preview the result and download it.
+- [PDF Merge](https://anwarzahid.tech/services/pdf-merge/): Put PDF files in the right order and combine them into one document.
+- [Text Clean](https://anwarzahid.tech/services/text-clean/): Trim lines, remove extra spaces, and clean up pasted text.
+- [JSON Format](https://anwarzahid.tech/services/json-format/): Validate, format, or minify JSON while keeping number precision intact.
+- [Text Compare](https://anwarzahid.tech/services/text-compare/): Compare two texts line by line.
+- [QR generator](https://anwarzahid.tech/exam/qr/): Create QR codes in the browser.
 
 ## Others
 

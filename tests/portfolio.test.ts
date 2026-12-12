@@ -18,12 +18,12 @@ describe('site languages',()=>{
  it('links within the chosen language and points search engines at real translations only',async()=>{
   const all=await records();const home=all.find(p=>p.url==='/')!;const post=all.find(p=>p.path.startsWith('_posts'))!;
   const bn=await renderPortfolio(home,all,'bn');
-  expect(bn).toContain('href="/bn/lab/"');expect(bn).toContain('href="/bn/about-me/"');expect(bn).toContain('<link rel="canonical" href="https://anwarxahid.github.io/bn/">');
-  expect(bn).toContain('hreflang="x-default" href="https://anwarxahid.github.io/"');expect(bn).toContain('লুকোনো ফাটল');
+  expect(bn).toContain('href="/bn/lab/"');expect(bn).toContain('href="/bn/about-me/"');expect(bn).toContain('<link rel="canonical" href="https://anwarzahid.tech/bn/">');
+  expect(bn).toContain('hreflang="x-default" href="https://anwarzahid.tech/"');expect(bn).toContain('লুকোনো ফাটল');
   expect(bn).toContain('href="/files/resume.pdf"');expect(await renderPortfolio(all.find(p=>p.url==='/lab/')!,all,'bn')).toContain('href="/services/qr-code/"');
   const ar=await renderPortfolio(home,all,'ar');expect(ar).toContain('dir="rtl"');expect(ar).toContain('/assets/css/i18n.css');
   const bnPost=await renderPortfolio(post,all,'bn');
-  expect(bnPost).toContain(`<link rel="canonical" href="https://anwarxahid.github.io${post.url}">`);expect(bnPost).not.toContain('rel="alternate" hreflang=');expect(bnPost).toContain('class="i18n-notice"');expect(bnPost).toContain('lang="en" dir="ltr"');
+  expect(bnPost).toContain(`<link rel="canonical" href="https://anwarzahid.tech${post.url}">`);expect(bnPost).not.toContain('rel="alternate" hreflang=');expect(bnPost).toContain('class="i18n-notice"');expect(bnPost).toContain('lang="en" dir="ltr"');
   const enPost=await renderPortfolio(post,all,'en');expect(enPost).not.toContain('i18n-notice');expect(enPost).not.toContain('rel="alternate" hreflang=');
   expect(localizeUrl('/lab/','en')).toBe('/lab/');expect(localizeUrl('/#about','pt')).toBe('/pt/#about');
  });

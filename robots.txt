@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://anwarxahid.github.io/sitemap.xml
+Sitemap: https://anwarzahid.tech/sitemap.xml

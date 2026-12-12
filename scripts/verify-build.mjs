@@ -37,14 +37,14 @@ for (const asset of [
   await stat(`dist/${asset}`);
 if (
   !(await readFile("dist/sitemap.xml", "utf8")).includes(
-    "https://anwarxahid.github.io/game/",
+    "https://anwarzahid.tech/game/",
   )
 )
   throw Error("Game missing from sitemap");
 const robots = await readFile("dist/robots.txt", "utf8");
 if (
   !robots.startsWith("User-agent: *") ||
-  !robots.includes("Sitemap: https://anwarxahid.github.io/sitemap.xml")
+  !robots.includes("Sitemap: https://anwarzahid.tech/sitemap.xml")
 )
   throw Error("Invalid robots.txt");
 // Every language gets the translated pages and its own 404; the language script ships once.

@@ -9,7 +9,7 @@ import {locales, localeCodes, defaultLocale, LOCALE_STORAGE_KEY, type SiteLocale
 const md=new MarkdownIt({html:true,linkify:true}); // trusted repository content only
 const engine=new Liquid({root:path.resolve('_includes'),jekyllInclude:true});
 engine.registerFilter('relative_url',(s)=>s||'/');
-engine.registerFilter('absolute_url',(s)=>new URL(s||'/', 'https://anwarxahid.github.io').href);
+engine.registerFilter('absolute_url',(s)=>new URL(s||'/', 'https://anwarzahid.tech').href);
 engine.registerFilter('normalize_whitespace',(s)=>String(s||'').replace(/\s+/g,' ').trim());
 engine.registerFilter('jsonify',JSON.stringify);
 engine.registerFilter('slugify',(s)=>String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-'));

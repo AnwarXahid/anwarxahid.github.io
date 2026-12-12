@@ -27,7 +27,7 @@ export async function GET() {
     "/game/save-my-bro/",
   ];
   return new Response(
-    `<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((p) => `<url><loc>https://anwarxahid.github.io${p}</loc></url>`).join("")}</urlset>`,
+    `<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((p) => `<url><loc>https://anwarzahid.tech${p}</loc></url>`).join("")}</urlset>`,
     { headers: { "Content-Type": "application/xml" } },
   );
 }
