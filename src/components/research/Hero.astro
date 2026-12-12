@@ -1,0 +1,12 @@
+---
+import Field from './Field.astro';
+import {profile} from '../../data/profile';
+import type {SiteLocale} from '../../i18n/locales';
+import {heroTranslations} from '../../data/hero-locales';
+const {locale='en'} = Astro.props as {locale?:SiteLocale};
+const translated = heroTranslations[locale];
+const {hero:lines,description}=translated||profile;
+---
+<section class="intro" aria-labelledby="mission"><div class="wrap hero-inner"><div class="hero-grid">
+<div class="hero-copy"><p class="eyebrow">{translated?.label || 'Trustworthy AI research'}</p><h1 id="mission"><span>{lines[0]}</span><span><em>{lines[1]}</em></span><span>{lines[2]}</span></h1><p class="bio">{description}</p><div class="actions"><a class="pill primary" href="#research">{translated?.research || 'Explore research'}</a><a class="pill" href="#contact">{translated?.contact || 'Get in touch'}</a></div></div>
+<div class="hero-art" dir="ltr"><Field/></div></div><div class="hero-foot micro" lang="en"><span>Iowa State University</span><a href="#problem">↓ &nbsp; Explore the work</a><span>Ames, Iowa · USA</span></div></div></section>
