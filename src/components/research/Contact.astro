@@ -1,0 +1,5 @@
+---
+import {profile} from '../../data/profile';
+---
+<section id="contact" class="wrap section"><p class="eyebrow">Contact</p><h2>Let’s talk research.</h2><p>For collaborations, talks, or a question about my work, email me at</p><a class="email" href={'mailto:'+profile.email}>{profile.email}</a><div class="socials"><a href={profile.cv}>CV (PDF)</a>{profile.links.map(([name,url])=><a href={url}>{name}</a>)}</div></section>
+<style>p:not(.eyebrow){margin:1.3rem 0 .4rem;color:var(--muted)}.email{font-size:clamp(1.4rem,4vw,4.6rem);letter-spacing:-.05em;color:var(--accent)}.socials{display:flex;flex-wrap:wrap;gap:1.5rem;margin-top:2.1rem}</style>
