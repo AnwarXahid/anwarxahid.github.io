@@ -1,0 +1,5 @@
+---
+import {profile} from '../../data/profile';
+---
+<section id="teaching" class="wrap section"><p class="eyebrow">Teaching &amp; service</p><h2>Beyond the lab.</h2><div class="teaching-list">{profile.teaching.map(([label,title,text])=><article><span class="micro">{label}</span><div><h3>{title}</h3><p>{text}</p></div></article>)}</div></section>
+<style>.teaching-list{margin-top:2.4rem}.teaching-list article{display:grid;grid-template-columns:.5fr 1.5fr;gap:1rem;padding:1.65rem 0;border-top:1px solid var(--line)}.teaching-list span{color:var(--accent)}h3{font-weight:500;font-size:clamp(1.4rem,2.3vw,2.3rem);letter-spacing:-.045em}p:not(.eyebrow){color:var(--muted);max-width:65ch;margin-top:.6rem}@media(max-width:650px){.teaching-list article{grid-template-columns:1fr}}</style>
