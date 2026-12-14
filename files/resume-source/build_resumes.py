@@ -73,7 +73,7 @@ def mayo(s):
         'Contributed to expanding a research database for maternal-fetal record linkage in the Department of Obstetrics and Gynecology.'])
 
 def research(s):
-    entry(s, 'Differential Debugging Framework for ML Model Versions', 'Iowa State University | Fall 2023 - Present | Advisor: Dr. Wei Le', [
+    entry(s, 'Trustworthy AI and Machine Learning Reliability', 'Iowa State University | Fall 2023 - Present | Advisor: Dr. Wei Le', [
         'Developing a differential debugging framework that compares ML model versions and uses learned invariants to pinpoint behavioral regressions.'])
     entry(s, 'Computing Graduate Intern | Lawrence Livermore National Laboratory',
           'Parallel Systems Group | May 2024 - Aug 2024 | Supervisor: Dr. Ignacio Laguna', [
