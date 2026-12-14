@@ -6,7 +6,7 @@ compatibility_date = "2026-10-01"
 workers_dev = true
 
 [vars]
-ALLOWED_ORIGINS = "https://anwarxahid.github.io"
+ALLOWED_ORIGINS = "https://anwarxahid.github.io,https://anwarzahid.tech,https://www.anwarzahid.tech"
 ENVIRONMENT = "production"
 CREATION_ENABLED = "true"
 AI_ENABLED = "false"
