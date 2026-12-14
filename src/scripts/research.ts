@@ -30,7 +30,7 @@ if(motion.matches) {
     gsap.registerPlugin(ScrollTrigger);
     gsap.matchMedia().add('(prefers-reduced-motion: no-preference)',()=>{
       for(const el of document.querySelectorAll('.section h2')) gsap.from(el,{y:18,duration:.6,ease:'power2.out',scrollTrigger:{trigger:el,start:'top 96%',once:true}});
-      if(document.querySelector('.hero-art')) gsap.to('.hero-art',{yPercent:6,ease:'none',scrollTrigger:{trigger:'.intro',start:'top top',end:'bottom top',scrub:1}});
+      if(document.querySelector('.terrain')) gsap.to('.terrain',{yPercent:4,ease:'none',scrollTrigger:{trigger:'.vista',start:'top top',end:'bottom top',scrub:1}});
     });
   });
 }

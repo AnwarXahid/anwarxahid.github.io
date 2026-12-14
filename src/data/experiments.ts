@@ -30,8 +30,8 @@ export const explainer = {
 
 export const featuredSection = {
   label: "Featured work",
-  title: "Three ways to test trust.",
-  intro: "Research in progress on what language models say, what their agents do, and when an answer carries consequences.",
+  title: "What counts as proof?",
+  intro: "I’m studying three places where confidence can outrun evidence, from a single sentence to a decision someone might act on.",
 };
 
 export const directions = [
@@ -62,4 +62,10 @@ export const directions = [
     alt: "Three orange paths cross a contour map and diverge as uncertainty increases.",
     caption: "Mapping uncertainty before a decision",
   },
+];
+
+export const trace = [
+  {phrase:"The samples", source:"The field team collected water samples on Tuesday.", verdict:"Supported", position:24},
+  {phrase:"arrived at the lab.", source:"The note says “sent to the lab.” It never confirms arrival.", verdict:"Unverified", position:54},
+  {phrase:"They contained lead.", source:"The note ends at shipment. No test results were recorded.", verdict:"Unsupported", position:78}
 ];

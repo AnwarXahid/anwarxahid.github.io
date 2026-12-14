@@ -1,12 +1,76 @@
 ---
-import Field from './Field.astro';
 import {profile} from '../../data/profile';
+import {trace} from '../../data/experiments';
 import type {SiteLocale} from '../../i18n/locales';
 import {heroTranslations} from '../../data/hero-locales';
 const {locale='en'} = Astro.props as {locale?:SiteLocale};
-const translated = heroTranslations[locale];
-const {hero:lines,description}=translated||profile;
+const translated=heroTranslations[locale];
+const lines=translated?.hero || profile.hero;
 ---
-<section class="intro" aria-labelledby="mission"><div class="wrap hero-inner"><div class="hero-grid">
-<div class="hero-copy"><p class="eyebrow">{translated?.label || 'Trustworthy AI research'}</p><h1 id="mission"><span>{lines[0]} </span><span><em>{lines[1]}</em> </span><span>{lines[2]}</span></h1><p class="bio">{description}</p><div class="actions"><a class="pill primary" href="#research">{translated?.research || 'Explore research'}</a><a class="pill" href="#contact">{translated?.contact || 'Get in touch'}</a></div></div>
-<div class="hero-art" dir="ltr"><Field/></div></div><div class="hero-foot micro" lang="en"><span>Iowa State University</span><a href="#problem">↓ &nbsp; Explore the work</a><span>Ames, Iowa · USA</span></div></div></section>
+<section class="atlas" aria-labelledby="mission">
+  <div class="vista">
+    <div class="terrain" dir="ltr" aria-hidden="true">
+      <img src="/media/research/terrain.webp" srcset="/media/research/terrain-mobile.webp 1000w, /media/research/terrain.webp 2400w" sizes="100vw" width="2400" height="1080" alt="" fetchpriority="high"/>
+      <canvas></canvas>
+      <div class="locator"><i></i><span>{trace[2].verdict}</span></div>
+    </div>
+    <div class="wrap opening">
+      <p class="byline">{profile.name} <span>/</span> {translated?.label||'Trustworthy AI'}</p>
+      <h1 id="mission">{lines[0]}<br/><em>{lines[1]}</em> {lines[2]}</h1>
+      <p class="identity">{translated?.description || profile.description}</p>
+      <div class="routes"><a href="#research">{translated?.research||'Research'}</a><a href="#contact">{translated?.contact||'Contact'}</a></div>
+    </div>
+  </div>
+  <button class="stop-motion" type="button" hidden>Pause motion</button>
+  <div class="trace wrap" lang="en" dir="ltr">
+    <div><p class="micro">Select a claim · Example</p>
+      <div class="fragments">{trace.map((step,i)=><button type="button" data-position={step.position} data-source={step.source} data-verdict={step.verdict} aria-pressed={i===2}>{step.phrase}</button>)}</div>
+    </div>
+    <div aria-live="polite" class="reading"><strong>{trace[2].verdict}</strong><p>{trace[2].source}</p></div>
+    <a href="#problem">Inspect the record ↓</a>
+  </div>
+</section>
+<script>
+  const terrain=document.querySelector<HTMLElement>('.terrain')!;
+  const buttons=document.querySelectorAll<HTMLButtonElement>('.fragments button');
+  for(const button of buttons) button.onclick=()=>{
+    for(const item of buttons)item.setAttribute('aria-pressed',String(item===button));
+    terrain.style.setProperty('--pin',button.dataset.position+'%');
+    terrain.dataset.claim=button.dataset.position!;
+    document.querySelector('.locator span')!.textContent=button.dataset.verdict!;
+    document.querySelector('.reading strong')!.textContent=button.dataset.verdict!;
+    document.querySelector('.reading p')!.textContent=button.dataset.source!;
+  };
+  const canvas=terrain.querySelector('canvas')!;
+  const ctx=canvas.getContext('2d');
+  const motion=matchMedia('(min-width: 801px) and (prefers-reduced-motion: no-preference)');
+  let frame=0,visible=false,paused=false;
+  const pause=document.querySelector<HTMLButtonElement>('.stop-motion')!;
+  pause.onclick=()=>{
+    paused=!paused;
+    pause.textContent=paused?'Play motion':'Pause motion';
+    sync();
+  };
+  function animate(time:number){
+    if(!ctx)return;
+    ctx.clearRect(0,0,1600,720);
+    for(let i=0;i<190;i++){
+      const x=(i*149+time*.024)%1600;
+      const y=554+Math.sin(i*587)*82-305*Math.exp(-(((x-1200)/230)**2))+Math.sin(time*.0008+i)*15;
+      ctx.fillStyle=i%3?'#ffeac9':'#ff6126';
+      ctx.globalAlpha=.4+.35*Math.sin(i*3+time*.002);
+      ctx.fillRect(x,y,1.9,1.9);
+    }
+    frame=requestAnimationFrame(animate);
+  }
+  canvas.width=1600;canvas.height=720;
+  function sync(){
+    cancelAnimationFrame(frame);
+    ctx?.clearRect(0,0,1600,720);
+    pause.hidden=!motion.matches;
+    if(visible&&motion.matches&&!document.hidden&&!paused)frame=requestAnimationFrame(animate);
+  }
+  new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync()}).observe(terrain);
+  motion.addEventListener('change',sync);
+  document.addEventListener('visibilitychange',sync);
+</script>
