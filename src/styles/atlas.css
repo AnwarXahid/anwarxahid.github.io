@@ -58,3 +58,8 @@ html:not([lang=en]) .opening h1{font-family:Georgia,serif;line-height:1.18;font-
 @media(min-width:1051px){.opening h1{max-width:10.5em}.opening{padding-bottom:12rem}.vista{min-height:max(680px,calc(100svh - 206px))}}
 @media(max-width:760px){.opening{padding-bottom:max(65vw,235px)}.terrain[data-claim="24"] .locator{top:64%}.terrain[data-claim="54"] .locator{top:44%}}
 @media(min-width:761px) and (max-width:1100px){.opening{padding-bottom:15rem}.terrain{top:18%}}
+@media(min-width:761px){
+  .opening h1 em{display:block}
+  .routes{width:fit-content;background:var(--bg);box-shadow:0 0 18px 12px var(--bg)}
+  .opening{padding-top:clamp(2rem,5vh,5rem)}
+}
