@@ -21,7 +21,8 @@ export const profile = {
     ["2018","Dhaka, Bangladesh","BSc in Computer Science and Engineering at BUET."],
     ["2018–22","Software engineering","Built mobile systems, banking tools, and government platforms."],
     ["2023–present","Ames, Iowa","PhD in Computer Science at Iowa State University."],
-    ["2024","Livermore, California","Studied GPU portability at Lawrence Livermore National Laboratory."]
+    ["2024","Livermore, California","Studied GPU portability at Lawrence Livermore National Laboratory."],
+    ["Fall 2026","Visiting Scholar · Mayo Clinic","Worked on expanding the research database for maternal–fetal record linkage in the Department of Obstetrics and Gynecology in Rochester, Minnesota."]
   ],
   teaching: [
     ["Talks & posters","When GPUs disagree","Presented work on cross-platform numerical differences at the LLNL Summer SLAM & Poster Symposium, earning an Honorable Mention."],

@@ -2,10 +2,8 @@
 Run from any directory: python3 files/resume-source/build_resumes.py
 """
 from pathlib import Path
-from html import escape
 import shutil
-from reportlab.pdfgen import canvas
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, PageBreak, KeepTogether
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, PageBreak, KeepTogether, HRFlowable
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.colors import HexColor
 from reportlab.pdfbase import pdfmetrics
@@ -14,39 +12,56 @@ from reportlab.pdfbase.ttfonts import TTFont
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'output/pdf'
 OUT.mkdir(parents=True, exist_ok=True)
-FONT = Path('/usr/share/fonts/truetype/dejavu')
-for name, file in [('Body', 'DejaVuSans.ttf'), ('Body-Bold', 'DejaVuSans-Bold.ttf')]:
-    pdfmetrics.registerFont(TTFont(name, str(FONT / file)))
-pdfmetrics.registerFontFamily('Body', normal='Body', bold='Body-Bold', italic='Body', boldItalic='Body-Bold')
-INK = HexColor('#182b40')
+FONTS = Path('/usr/share/fonts/truetype')
+for name, file in [
+    ('Body', 'lato/Lato-Regular.ttf'),
+    ('Body-Bold', 'lato/Lato-Bold.ttf'),
+    ('Display', 'liberation2/LiberationSerif-Regular.ttf'),
+]:
+    pdfmetrics.registerFont(TTFont(name, str(FONTS / file)))
+pdfmetrics.registerFontFamily('Body', normal='Body', bold='Body-Bold')
+INK = HexColor('#142c32')
+ACCENT = HexColor('#175f58')
+MUTED = HexColor('#43585c')
+RULE = HexColor('#a9c6bf')
 styles = {
-    'name': ParagraphStyle('name', fontName='Body-Bold', fontSize=21, leading=25, textColor=INK, spaceAfter=5),
-    'contact': ParagraphStyle('contact', fontName='Body', fontSize=9, leading=13, spaceAfter=3),
-    'section': ParagraphStyle('section', fontName='Body-Bold', fontSize=11, leading=15, textColor=INK, spaceBefore=12, spaceAfter=6, keepWithNext=True),
-    'title': ParagraphStyle('title', fontName='Body-Bold', fontSize=10, leading=14, spaceBefore=5, spaceAfter=2, keepWithNext=True),
-    'body': ParagraphStyle('body', fontName='Body', fontSize=9.4, leading=13.6, spaceAfter=5),
-    'bullet': ParagraphStyle('bullet', fontName='Body', fontSize=9.4, leading=13.6, leftIndent=11, firstLineIndent=-9, spaceAfter=4),
+    'name': ParagraphStyle('name', fontName='Display', fontSize=40, leading=43, textColor=INK),
+    'role': ParagraphStyle('role', fontName='Body-Bold', fontSize=11, leading=16, textColor=ACCENT, spaceAfter=8),
+    'contact': ParagraphStyle('contact', fontName='Body', fontSize=9.4, leading=13, textColor=MUTED),
+    'intro': ParagraphStyle('intro', fontName='Body', fontSize=11.4, leading=16, textColor=INK, spaceAfter=7),
+    'section': ParagraphStyle('section', fontName='Body-Bold', fontSize=11, leading=15, textColor=ACCENT, spaceBefore=7, spaceAfter=5, keepWithNext=True),
+    'title': ParagraphStyle('title', fontName='Body-Bold', fontSize=11, leading=14, textColor=INK, spaceBefore=4, spaceAfter=2, keepWithNext=True),
+    'meta': ParagraphStyle('meta', fontName='Body', fontSize=9.5, leading=13, textColor=MUTED, spaceAfter=4),
+    'body': ParagraphStyle('body', fontName='Body', fontSize=10.5, leading=14.5, textColor=INK, spaceAfter=5),
+    'bullet': ParagraphStyle('bullet', fontName='Body', fontSize=10.5, leading=14.5, textColor=INK, leftIndent=11, firstLineIndent=-10, spaceAfter=5),
 }
 
 def p(text, kind='body'):
     return Paragraph(text, styles[kind])
 
 def section(story, title):
+    rule = HRFlowable(width='100%', thickness=0.55, color=RULE, spaceBefore=8)
+    rule.keepWithNext = True
+    story.append(rule)
     story.append(p(title.upper(), 'section'))
 
 def entry(story, title, detail, bullets=()):
     # Keep the heading, metadata and first bullet together; avoid orphaned titles.
-    block = [p(title, 'title'), p(detail)]
+    block = [p(title, 'title'), p(detail, 'meta')]
     if bullets:
         block.append(p('- ' + bullets[0], 'bullet'))
     story.append(KeepTogether(block))
     story.extend(p('- ' + x, 'bullet') for x in bullets[1:])
 
 def header(story, version):
-    story.extend([p('Anwar Hossain Zahid', 'name'),
-        p('Ames, Iowa | +1-515-766-1601 | <link href="mailto:ahzahid@iastate.edu">ahzahid@iastate.edu</link>', 'contact'),
-        p('<link href="https://anwarxahid.github.io">anwarxahid.github.io</link> | <link href="https://github.com/AnwarXahid">github.com/AnwarXahid</link>', 'contact'),
-        p('<link href="https://www.linkedin.com/in/anwar-hossain-zahid-a46195108/">linkedin.com/in/anwar-hossain-zahid-a46195108/</link>', 'contact')])
+    label = 'Academic CV' if version != 'Industry' else 'Research Engineering Résumé'
+    story.extend([
+        p('Anwar Hossain Zahid', 'name'),
+        p(f'{label}  /  AI Reliability, Evaluation &amp; ML Systems', 'role'),
+        p('Ames, Iowa  |  +1-515-766-1601  |  <link href="mailto:ahzahid@iastate.edu">ahzahid@iastate.edu</link>', 'contact'),
+        p('<link href="https://anwarzahid.tech">anwarzahid.tech</link>  |  <link href="https://github.com/AnwarXahid">GitHub</link>  |  <link href="https://www.linkedin.com/in/anwar-hossain-zahid-a46195108/">LinkedIn</link>', 'contact'),
+        Spacer(1, 11),
+    ])
 
 def education(s):
     section(s, 'Education')
@@ -55,28 +70,25 @@ def education(s):
 
 def mayo(s):
     entry(s, 'Visiting Scholar | Mayo Clinic', 'Rochester, Minnesota | Fall 2026', [
-        'Research internship through the visiting scholar program in the Department of Obstetrics and Gynecology.',
-        'Working on Research Database Expansion for Maternal-Fetal Record Linkage.'])
+        'Contributed to expanding a research database for maternal-fetal record linkage in the Department of Obstetrics and Gynecology.'])
 
-def research(s, full=True):
+def research(s):
     entry(s, 'Differential Debugging Framework for ML Model Versions', 'Iowa State University | Fall 2023 - Present | Advisor: Dr. Wei Le', [
-        'Developing methods to analyze behavioral inconsistencies across model versions using differential testing and invariant learning.'])
-    entry(s, 'Floating-Point Arithmetic Across Compilers', 'Lawrence Livermore National Laboratory | Summer 2024 - Fall 2024<br/>Supervisor: Dr. Ignacio Laguna, Parallel Systems Group', [
-        'Investigated numerical differences between NVIDIA and AMD GPUs across compiler toolchains.'])
-    if full:
-        entry(s, 'Virtual Internship System', 'BUET | Jan 2020 - Jan 2021 | Supervisor: Dr. Abu Sayed Md. Latiful Hoque', [
-            'Designed a virtual internship platform for benchmarking software development skills in blended academic and industry settings.'])
-        entry(s, 'Scene Reconstruction from Multiple Static CCTV Cameras', 'BUET | Dec 2018 - Oct 2019 | Supervisor: Dr. Md. Monirul Islam', [
-            'Proposed a multi-camera 3D scene reconstruction system for surveillance and smart-city applications.'])
+        'Developing a differential debugging framework that compares ML model versions and uses learned invariants to pinpoint behavioral regressions.'])
+    entry(s, 'Computing Graduate Intern | Lawrence Livermore National Laboratory',
+          'Parallel Systems Group | May 2024 - Aug 2024 | Supervisor: Dr. Ignacio Laguna', [
+        'Added HIP code generation to Varity to support floating-point comparisons across NVIDIA and AMD GPUs.',
+        'Presented cross-platform GPU numerics at the LLNL Summer SLAM &amp; Poster Symposium and earned an Honorable Mention.'])
 
-def jobs(s, include_mayo=True):
-    if include_mayo:
-        mayo(s)
-    entry(s, 'Computing Graduate Intern | Lawrence Livermore National Laboratory', 'Parallel Systems Group | May 2024 - Aug 2024', [
-        'Built tooling for cross-platform floating-point precision analysis across heterogeneous GPU architectures, including HIP backend code generation for the Varity project.',
-        'Earned an Honorable Mention at the LLNL Summer SLAM &amp; Poster Symposium (2024).'])
+def earlier_research(s):
+    entry(s, 'Virtual Internship System', 'BUET | Jan 2020 - Jan 2021 | Supervisor: Dr. Abu Sayed Md. Latiful Hoque', [
+        'Designed a virtual internship platform for benchmarking software development skills in blended academic and industry settings.'])
+    entry(s, 'Multi-Camera 3D Scene Reconstruction', 'BUET | Dec 2018 - Oct 2019 | Supervisor: Dr. Md. Monirul Islam', [
+        'Proposed a system for reconstructing 3D scenes from multiple static CCTV cameras.'])
+
+def jobs(s):
     entry(s, 'Software Engineer, R&amp;D (E-governance) | Reve Systems', 'Nov 2020 - May 2022', [
-        'Worked on ERP, procurement, accounting, and compliance systems for government operations.',
+        'Developed government ERP workflows spanning procurement, accounting, and compliance.',
         'Projects included Bond Management Automation for the National Board of Revenue and Parliament Resource Planning.'])
     entry(s, 'Software Engineer, R&amp;D (Artificial Intelligence) | ERA-InfoTech', 'Nov 2019 - Nov 2020', [
         'Built banking solutions spanning a FinTech chatbot, face recognition with spoof detection, remittance integration, and robotic process automation.'])
@@ -85,8 +97,8 @@ def jobs(s, include_mayo=True):
 
 PUBS = [
     ('Shaila Sharmin, Anwar Hossain Zahid, Subhankar Bhattacharjee, Chiamaka Igwilo, Miryung Kim, and Wei Le.', 'Automatically Detecting Numerical Instability in Machine Learning Applications via Soft Assertions.', 'Proceedings of the ACM on Software Engineering, 2(FSE):2806-2827, 2025.'),
-    ('Anwar Hossain Zahid, Monoshi Kumar Roy, and Swarna Das.', 'Evaluation of Hate Speech Detection Using Large Language Models and Geographical Contextualization.', 'arXiv:2502.19612, 2025. Preprint.'),
-    ('Anwar Hossain Zahid, Ignacio Laguna, and Wei Le.', 'Testing GPU Numerics: Finding Numerical Differences Between NVIDIA and AMD GPUs.', 'arXiv:2410.09172, 2024. Preprint.'),
+    ('Anwar Hossain Zahid, Monoshi Kumar Roy, and Swarna Das.', 'Evaluation of Hate Speech Detection Using Large Language Models and Geographical Contextualization.', '<link href="https://arxiv.org/abs/2502.19612" color="#175f58">arXiv:2502.19612</link>, 2025. Preprint.'),
+    ('Anwar Hossain Zahid, Ignacio Laguna, and Wei Le.', 'Testing GPU Numerics: Finding Numerical Differences Between NVIDIA and AMD GPUs.', '<link href="https://arxiv.org/abs/2410.09172" color="#175f58">arXiv:2410.09172</link>, 2024. Preprint.'),
     ('Raihan Mia, Anwar Hossin Zahid, Bipul Chandra Dev Nath, and Abu Sayed Md Latiful Hoque.', 'A Conceptual Design of Virtual Internship System to Benchmark Software Development Skills in a Blended Learning Environment.', '23rd International Conference on Computer and Information Technology (ICCIT), pp. 1-6. IEEE, 2020.'),
 ]
 
@@ -106,10 +118,11 @@ def teaching(s):
 def skills(s, full=False):
     section(s, 'Technical Skills')
     lines = [
-        '<b>Languages:</b> Python, Java, C, C++, JavaScript, SQL (Oracle, MySQL), Dart',
-        '<b>ML and systems:</b> PyTorch, TensorFlow, Keras, CUDA/HIP, differential testing, program analysis, ML testing',
-        '<b>Frameworks:</b> Spring Boot, Spring MVC, Flask, Django, Node.js, AngularJS, Vue.js, Flutter, React Native',
-        '<b>Tools and platforms:</b> Docker, Linux, Android, HTML/CSS, Bootstrap, MATLAB, Dialogflow, LaTeX']
+        '<b>Languages:</b> Python, C, C++, Java, JavaScript, SQL (Oracle, MySQL), Dart',
+        '<b>ML evaluation:</b> LLM benchmarking, model regression testing, error analysis, PyTorch, TensorFlow, Keras',
+        '<b>Reliability and GPU systems:</b> Differential testing, invariant learning, program analysis, floating-point testing, CUDA, HIP',
+        '<b>Software engineering:</b> TypeScript, Docker, Linux, Spring Boot, Flask, Django, Node.js, Flutter',
+        '<b>Learning targets:</b> Agent trace evaluation, retrieval-augmented generation (RAG) evaluation, and LLM post-training']
     if full:
         lines.extend(['<b>Additional tools:</b> Network Simulator-2, Cisco Packet Tracer', '<b>Hardware:</b> ATmega32, Arduino, HiKey960, NeonKey'])
     s.extend(p(x) for x in lines)
@@ -141,62 +154,68 @@ def service_awards(s):
         s.append(p('- ' + x, 'bullet'))
 
 def footer(c, doc):
-    c.setFont('Body', 8)
-    c.setFillColor(INK)
-    c.drawString(43, 26, 'Anwar Hossain Zahid')
-    c.drawRightString(569, 26, str(doc.page))
+    c.setStrokeColor(RULE)
+    c.setLineWidth(0.55)
+    c.line(45, 41, 567, 41)
+    c.setFont('Body', 8.5)
+    c.setFillColor(MUTED)
+    c.drawString(45, 27, 'ANWAR HOSSAIN ZAHID')
+    c.drawRightString(567, 27, str(doc.page))
 
 def build(variant):
     s = []
     header(s, variant)
-    section(s, 'Research Profile' if variant == 'Academic' else 'Professional Summary')
-    s.append(p('Ph.D. candidate in Computer Science at Iowa State University studying machine learning reliability, differential debugging, and software engineering. Coauthor of an FSE 2025 publication, with research experience at Mayo Clinic and Lawrence Livermore National Laboratory and prior software engineering experience in government, banking, and mobile systems.'))
+    if variant == 'Industry':
+        summary = (
+            'I build tools for finding failures in ML systems. At Lawrence Livermore, I extended a GPU test generator '
+            'to compare NVIDIA and AMD results. At Iowa State, I study model regressions and coauthored FSE research '
+            'on detecting numerical instability. My software engineering background spans banking and government systems.'
+        )
+    else:
+        summary = (
+            'My research asks how to detect and diagnose failures in machine learning systems. At Iowa State, I study '
+            'behavioral regressions across model versions and coauthored FSE work on numerical instability. I am also '
+            'interested in how to verify agent actions and check the evidence behind AI-generated claims.'
+        )
+    s.append(p(summary, 'intro'))
+    section(s, 'Research and Applied ML')
+    mayo(s)
+    research(s)
     if variant == 'Industry':
         skills(s)
-        section(s, 'Professional Experience')
-        jobs(s)
         s.append(PageBreak())
-        section(s, 'Research Experience')
-        research(s, False)
+        section(s, 'Engineering Experience')
+        jobs(s)
         education(s)
         publications(s, True)
-        section(s, 'Leadership and Service')
-        s.append(p("Journal reviewer for Computer Science and Information Systems (ComSIS), 2026. Coordinated 40 team members and more than 10 events for BUET CSE Fest '18. Served as General Secretary of the Student Association of Mymensingh, coordinating more than 200 members, volunteers, and alumni."))
-    elif variant == 'Academic':
-        education(s)
-        section(s, 'Research Experience')
-        mayo(s)
-        research(s)
-        s.append(PageBreak())
-        publications(s)
-        teaching(s)
-        skills(s)
-        s.append(PageBreak())
-        section(s, 'Professional Experience')
-        jobs(s, False)
-        service_awards(s)
+        section(s, 'Teaching and Service')
+        s.append(p('Taught introductory programming at Iowa State, delivered guest lectures in artificial intelligence, and helped design two courses on foundation models. Journal reviewer for Computer Science and Information Systems (2026).'))
     else:
         education(s)
-        section(s, 'Research Experience')
-        research(s)
+        if variant == 'Academic':
+            section(s, 'Earlier Research')
+            earlier_research(s)
         s.append(PageBreak())
-        section(s, 'Professional Experience')
-        jobs(s)
         publications(s)
-        s.append(PageBreak())
-        projects(s)
-        skills(s, True)
-        s.append(PageBreak())
         teaching(s)
+        skills(s, variant == '')
+        s.append(PageBreak())
+        section(s, 'Engineering Experience')
+        jobs(s)
         service_awards(s)
+        if variant == '':
+            s.append(PageBreak())
+            projects(s)
+            section(s, 'Earlier Research')
+            earlier_research(s)
     name = 'Anwar_Resume' + ('_' + variant if variant else '')
-    doc = SimpleDocTemplate(str(OUT / (name + '.pdf')), pagesize=(612, 792), rightMargin=43, leftMargin=43,
-        topMargin=35, bottomMargin=43, title=name.replace('_', ' '), author='Anwar Hossain Zahid')
+    title = 'Anwar Hossain Zahid | ' + ('Research Engineering Résumé' if variant == 'Industry' else 'Academic CV')
+    doc = SimpleDocTemplate(str(OUT / (name + '.pdf')), pagesize=(612, 792), rightMargin=45, leftMargin=45,
+        topMargin=42, bottomMargin=54, title=title, author='Anwar Hossain Zahid', invariant=True)
     doc.build(s, onFirstPage=footer, onLaterPages=footer)
     shutil.copyfile(OUT / (name + '.pdf'), ROOT / 'files' / (name + '.pdf'))
 
 if __name__ == '__main__':
     for variant in ['', 'Academic', 'Industry']:
         build(variant)
-    # Preserve the existing public CV URL.
     shutil.copyfile(OUT / 'Anwar_Resume.pdf', ROOT / 'files/resume.pdf')
