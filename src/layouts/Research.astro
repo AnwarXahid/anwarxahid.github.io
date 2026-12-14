@@ -1,5 +1,6 @@
 ---
 import '../styles/research.css';
+import '../styles/atlas.css';
 import { profile, navigation } from '../data/profile';
 import {locales, localeCodes, LOCALE_STORAGE_KEY, type SiteLocale} from '../i18n/locales';
 interface Props { title?:string; description?:string; locale?:SiteLocale; }
@@ -12,7 +13,7 @@ const canonical = new URL(Astro.url.pathname,Astro.site);
 <head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>{title}</title>
 <meta name="description" content={description}/><meta name="author" content={profile.name}/><link rel="canonical" href={canonical}/>
 <link rel="icon" href="/media/research/mark.svg"/><link rel="preload" as="font" href="/fonts/space-grotesk-latin.woff2" type="font/woff2" crossorigin="anonymous"/>
-<meta property="og:type" content="website"/><meta property="og:title" content={title}/><meta property="og:description" content={description}/><meta property="og:url" content={canonical}/><meta property="og:image" content={new URL('/media/research/field-social.jpg',Astro.site)}/><meta name="twitter:card" content="summary_large_image"/><meta name="theme-color" content="#09100f"/>
+<meta property="og:type" content="website"/><meta property="og:title" content={title}/><meta property="og:description" content={description}/><meta property="og:url" content={canonical}/><meta property="og:image" content={new URL('/media/research/evidence-social.jpg',Astro.site)}/><meta name="twitter:card" content="summary_large_image"/><meta name="theme-color" content="#101011"/>
 <link rel="alternate" type="application/rss+xml" href="/feed.xml" title="Research notes"/>
 <script is:inline define:vars={{key:LOCALE_STORAGE_KEY, locale, codes:localeCodes}} >try{if(localStorage.theme==='light')document.documentElement.dataset.theme='light';const l=localStorage.getItem(key);if(locale==='en' && l && l!=='en' && codes.includes(l))location.replace('/'+l+location.pathname+location.search+location.hash)}catch{}</script>
 </head><body><a class="skip" href="#main">Skip to content</a>
